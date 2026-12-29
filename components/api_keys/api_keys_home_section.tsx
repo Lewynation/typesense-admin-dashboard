@@ -10,7 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { KeySchema } from "typesense/lib/Typesense/Key";
-import { formatEpochDate } from "@/lib/date_format";
+import { formatExpiry } from "@/lib/date_format";
 import APIKeyTableRowActions from "./api_key_table_row_actions";
 import { Badge } from "../ui/badge";
 
@@ -97,7 +97,7 @@ const SingleCollectionTile = (key: KeySchema) => {
         <div
           className={`font-mono ${key.expires_at && key.expires_at * 1000 < Date.now() ? "text-destructive" : ""}`}
         >
-          {formatEpochDate(key.expires_at || 0)}
+          {formatExpiry(key.expires_at)}
         </div>
       </TableCell>
       <TableCell className="text-right">

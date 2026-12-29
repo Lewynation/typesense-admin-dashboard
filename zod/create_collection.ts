@@ -1,3 +1,4 @@
+import { BUILT_IN_MODEL_PREFIX } from "@/config/built_in_embedding_models";
 import z from "zod";
 
 export const FIELD_TYPES = [
@@ -86,7 +87,12 @@ const OwnEmbedModelProviderSchema = z.object({
 
 const BuiltInModelProviderSchema = z.object({
   type: z.literal("builtIn"),
-  model_name: z.string().startsWith("ts").nonempty(),
+  model_name: z
+    .string()
+    .startsWith(BUILT_IN_MODEL_PREFIX, "Select a built-in model"),
+  // Not in the form, but kept when editing a field that has them.
+  indexing_prefix: z.string().optional(),
+  query_prefix: z.string().optional(),
 });
 
 const NoAutoEmbedding = z.object({
@@ -129,6 +135,11 @@ export const CreateCollectionFieldSchema = z
     numberOfDimensions: z.number().optional(),
     vectorDistance: z.string().optional(),
     reference: z.string().optional(),
+    truncateLength: z.number().int().positive().optional(),
+    trackMissingValues: z.boolean().optional(),
+    // Settings the form has no input for. Kept so that editing a field, which
+    // Typesense only supports as drop + add, doesn't silently reset them.
+    otherSettings: z.record(z.string(), z.unknown()).optional(),
     autoEmbeddingField: AutoEmbeddingFieldSchema,
   })
   .refine(
@@ -177,3 +188,22 @@ export const CreateCollectionSchema = z.object({
 });
 
 export type CreateCollection = z.infer<typeof CreateCollectionSchema>;
+
+/**
+ * Typesense accepts a default sorting field that isn't indexed, but then
+ * rejects every search. Only checked on creation: when an existing field is
+ * edited, Typesense clears the default sorting field itself.
+ */
+export const NewCollectionSchema = CreateCollectionSchema.superRefine(
+  ({ defaultSortField, fields }, ctx) => {
+    if (!defaultSortField) return;
+    const field = fields.find(({ name }) => name === defaultSortField);
+    if (field?.index === false) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["defaultSortField"],
+        message: `"${defaultSortField}" is the default sort field, so it must be indexed. Turn its Index rule back on or choose another default sort field.`,
+      });
+    }
+  },
+);

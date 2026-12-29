@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, ReactNode, useContext, useReducer } from "react";
-import SearchState from "@/contexts/react_context/initial_state";
+import { getApiKeyPermissions } from "@/lib/api_key_permissions";
+import { useServerCapabilities } from "./server_capabilities_context";
 
 export interface ChildCheckbox {
   value: string;
@@ -30,10 +31,6 @@ type Action =
       type: "TOGGLE_CHILD_CHECKBOX";
       payload: { value: string; parent: string };
     };
-
-const initialState: SearchCheckBoxesState = {
-  searchCheckBoxes: SearchState,
-};
 
 function searchCheckBoxesReducer(
   state: SearchCheckBoxesState,
@@ -111,7 +108,7 @@ interface SearchCheckBoxesContextType {
 }
 
 const SearchCheckBoxesContext = createContext<SearchCheckBoxesContextType>({
-  state: initialState,
+  state: { searchCheckBoxes: [] },
   toggleChildCheckbox: () => {},
   toggleTitleCheckbox: () => {},
 });
@@ -121,7 +118,13 @@ export function SearchCheckBoxesProvider({
 }: {
   children: ReactNode;
 }) {
-  const [state, dispatch] = useReducer(searchCheckBoxesReducer, initialState);
+  const [state, dispatch] = useReducer(
+    searchCheckBoxesReducer,
+    useServerCapabilities(),
+    (capabilities) => ({
+      searchCheckBoxes: getApiKeyPermissions(capabilities),
+    }),
+  );
 
   const toggleTitleCheckbox = (value: string) => {
     dispatch({ type: "TOGGLE_TITLE_CHECKBOX", payload: { value } });

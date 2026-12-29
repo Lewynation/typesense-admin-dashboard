@@ -13,6 +13,15 @@ export type CreateTypesenseServerFormFields = z.infer<
   typeof CreateTypesenseServerSchema
 >;
 
+export const EditTypesenseServerSchema = CreateTypesenseServerSchema.extend({
+  protocol: z.enum(["http", "https"]),
+  apiKey: z.string(),
+});
+
+export type EditTypesenseServerFormFields = z.infer<
+  typeof EditTypesenseServerSchema
+>;
+
 export interface ITypesenseAuthData {
   apiKey: string;
   protocol: string;

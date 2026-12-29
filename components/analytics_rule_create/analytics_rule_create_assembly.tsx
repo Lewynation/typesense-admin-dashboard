@@ -31,16 +31,16 @@ import AnalyticsSourceRules from "./source_rule";
 import AnalyticsDestinationRules from "./destination_rule";
 import { flattenReactFormErrors } from "@/lib/flatter_react_form_errors";
 import { Button } from "../ui/button";
-import { createAnalyticsRule } from "@/actions";
+import { saveLegacyAnalyticsRule } from "@/actions";
 import { generateAnalyticsRuleCreateSchemaFromZodModel } from "@/lib/analytics_rule_create_utils";
 import { toast } from "sonner";
 import { BarLoaderFullScreenWidth } from "../ui/bar_loader";
-import { AnalyticsRuleSchema } from "typesense/lib/Typesense/AnalyticsRule";
+import { AnalyticsRuleSchemaV1 } from "typesense/lib/Typesense/AnalyticsRuleV1";
 
 const AnalyticsRuleCreateAssembly = ({
   analyticsRule,
 }: {
-  analyticsRule?: AnalyticsRuleSchema;
+  analyticsRule?: AnalyticsRuleSchemaV1;
 }) => {
   const methods = useForm<CreateAnalyticsRuleField>({
     defaultValues: {
@@ -53,6 +53,10 @@ const AnalyticsRuleCreateAssembly = ({
       enable_auto_aggregation: analyticsRule?.params.enable_auto_aggregation,
       expand_query: analyticsRule?.params.expand_query,
       limit: analyticsRule?.params.limit,
+      // Returned by the API but missing from the client's types.
+      meta_fields: (
+        analyticsRule?.params as { meta_fields?: string[] } | undefined
+      )?.meta_fields,
       source: {
         collections: analyticsRule?.params.source.collections,
         events: analyticsRule?.params.source.events,
@@ -67,7 +71,7 @@ const AnalyticsRuleCreateAssembly = ({
     CreateAnalyticsRuleField
   > = async (formData) => {
     try {
-      const analyticsRule = await createAnalyticsRule(
+      const analyticsRule = await saveLegacyAnalyticsRule(
         params.id,
         formData.name,
         generateAnalyticsRuleCreateSchemaFromZodModel(formData),

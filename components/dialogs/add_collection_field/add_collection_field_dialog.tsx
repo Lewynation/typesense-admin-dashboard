@@ -71,6 +71,9 @@ const ShowCreateCollectionFieldDialog = ({
       sort: collectionField?.sort,
       stemDictionary: collectionField?.stemDictionary,
       vectorDistance: collectionField?.vectorDistance,
+      truncateLength: collectionField?.truncateLength,
+      trackMissingValues: collectionField?.trackMissingValues,
+      otherSettings: collectionField?.otherSettings,
     },
     resolver: zodResolver(CreateCollectionFieldSchema),
   });

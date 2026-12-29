@@ -9,10 +9,13 @@ export const useCollections = () => {
     data: collections,
     error,
     isLoading,
-  } = useSWR<CollectionSchema[] | undefined>(`/collections`, async () => {
-    const collections = await getCollections(params.id);
-    return collections;
-  });
+  } = useSWR<CollectionSchema[] | undefined>(
+    `/server/${params.id}/collections`,
+    async () => {
+      const collections = await getCollections(params.id);
+      return collections;
+    },
+  );
   return {
     collections,
     error,

@@ -10,7 +10,7 @@ export const useApiKey = (keyId: number) => {
     error,
     isLoading,
   } = useSWR<KeySchema | undefined>(
-    `/api-key/${keyId}`,
+    `/server/${params.id}/api-key/${keyId}`,
     async (url: string) => {
       const details = await retrieveApiKeyDetails(params.id, keyId);
       return details;

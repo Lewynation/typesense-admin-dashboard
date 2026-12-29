@@ -10,7 +10,7 @@ export const useCollection = (collectionName: string) => {
     error,
     isLoading,
   } = useSWR<CollectionSchema | undefined>(
-    `/collections/${collectionName}`,
+    `/server/${params.id}/collections/${collectionName}`,
     async () => {
       const collection = await getCollection(params.id, collectionName);
       return collection;

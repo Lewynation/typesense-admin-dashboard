@@ -19,7 +19,7 @@ const AliasesHeader = () => {
     <Card className="sm:col-span-2">
       <CreateAliasDialog />
       <CardHeader className="pb-3">
-        <CardTitle className="font-mono">Synonyms</CardTitle>
+        <CardTitle className="font-mono">Aliases</CardTitle>
         <CardDescription className="font-mono text-balance max-w-lg leading-relaxed">
           An alias is a virtual collection name that points to a real
           collection. Kind of like a symbolic link in Linux.

@@ -22,28 +22,42 @@ import {
 } from "@/components/ui/select";
 import { BarLoaderFullScreenWidth } from "@/components/ui/bar_loader";
 import { useState } from "react";
-import { createServer } from "@/actions";
+import { createServer, updateServer } from "@/actions";
 import { toast } from "sonner";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { SubmitHandler, useForm } from "react-hook-form";
+import { Pencil } from "lucide-react";
+import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import {
   CreateTypesenseServerFormFields,
   CreateTypesenseServerSchema,
+  EditTypesenseServerSchema,
 } from "@/zod/create_typesense_server";
 
-const AddServer = () => {
+type EditableServer = Omit<CreateTypesenseServerFormFields, "apiKey"> & {
+  id: string;
+};
+
+/** Adds a server, or edits the given one. */
+const AddServer = ({ server }: { server?: EditableServer }) => {
   const {
+    control,
     register,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateTypesenseServerFormFields>({
-    defaultValues: {
-      host: "localhost",
-      port: 8108,
-      protocol: "https",
+    // `values` instead of defaults, so saved edits show when reopening.
+    values: {
+      name: server?.name ?? "",
+      host: server?.host ?? "localhost",
+      port: server ? server.port : 8108,
+      path: server?.path ?? "",
+      protocol: server?.protocol ?? "http",
+      apiKey: "",
     },
-    resolver: zodResolver(CreateTypesenseServerSchema),
+    resolver: zodResolver(
+      server ? EditTypesenseServerSchema : CreateTypesenseServerSchema,
+    ),
   });
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -52,10 +66,15 @@ const AddServer = () => {
     CreateTypesenseServerFormFields
   > = async (formData) => {
     try {
-      const response = await createServer(formData);
+      const response = server
+        ? await updateServer(server.id, {
+            ...formData,
+            protocol: formData.protocol ?? "http",
+          })
+        : await createServer(formData);
       if (response.success) {
         toast.success("Success", {
-          description: `${response.value.server.name} created successfully`,
+          description: `${formData.name} ${server ? "updated" : "created"} successfully`,
           className: "font-mono",
         });
         reset();
@@ -77,15 +96,29 @@ const AddServer = () => {
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild>
-        <Button variant="default" className="font-mono">
-          Add Server
-        </Button>
+        {server ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Edit"
+            className="text-muted-foreground"
+          >
+            <Pencil className="h-5 w-5" />
+            <span className="sr-only">Edit</span>
+          </Button>
+        ) : (
+          <Button variant="default" className="font-mono">
+            Add Server
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <BarLoaderFullScreenWidth loading={isSubmitting} />
         <form onSubmit={handleSubmit(handleCreateServer)}>
           <DialogHeader>
-            <DialogTitle className="font-mono">Add a Server </DialogTitle>
+            <DialogTitle className="font-mono">
+              {server ? "Edit Server" : "Add a Server"}
+            </DialogTitle>
             <DialogDescription className="font-mono">
               Click save when youre done.
             </DialogDescription>
@@ -116,7 +149,7 @@ const AddServer = () => {
               <div className="col-span-3">
                 <Input
                   id="api-key"
-                  placeholder="abc"
+                  placeholder={server ? "Leave blank to keep it" : "abc"}
                   {...register("apiKey")}
                   type="password"
                   className=""
@@ -170,18 +203,27 @@ const AddServer = () => {
               />
             </div>
             <div className="grid grid-cols-4 items-center gap-4 font-mono">
-              <Label htmlFor="role" className="text-right">
+              <Label htmlFor="protocol" className="text-right">
                 Protocol
               </Label>
-              <Select defaultValue="http" {...register("protocol")}>
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select a protocol" />
-                </SelectTrigger>
-                <SelectContent className="font-mono">
-                  <SelectItem value="http">http</SelectItem>
-                  <SelectItem value="https">https</SelectItem>
-                </SelectContent>
-              </Select>
+              <Controller
+                name="protocol"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    value={field.value ?? "http"}
+                    onValueChange={field.onChange}
+                  >
+                    <SelectTrigger id="protocol" className="col-span-3">
+                      <SelectValue placeholder="Select a protocol" />
+                    </SelectTrigger>
+                    <SelectContent className="font-mono">
+                      <SelectItem value="http">http</SelectItem>
+                      <SelectItem value="https">https</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             </div>
           </div>
           <DialogFooter>

@@ -1,5 +1,6 @@
 import { ITypesenseAuthData } from "@/zod/create_typesense_server";
 import TypesenseInstantsearchAdapter from "typesense-instantsearch-adapter";
+import { withFacetSearch } from "./facet_search_client";
 import { CollectionSchema } from "typesense/lib/Typesense/Collection";
 
 interface ISortByList {
@@ -9,6 +10,7 @@ interface ISortByList {
 
 export class CollectionSchemaFieldManipulator {
   typesenseAdapter: TypesenseInstantsearchAdapter;
+  searchClient: ReturnType<typeof withFacetSearch>;
 
   constructor(
     private readonly collectionSchema: CollectionSchema,
@@ -31,6 +33,7 @@ export class CollectionSchemaFieldManipulator {
         query_by: this.getQueryBy(),
       },
     });
+    this.searchClient = withFacetSearch(this.typesenseAdapter.searchClient);
   }
 
   getSchemaName(): string {
@@ -52,11 +55,21 @@ export class CollectionSchemaFieldManipulator {
     );
   };
 
+  /** The default sorting field, if searches fail because it isn't indexed. */
+  getNonIndexedDefaultSortField = (): string | undefined =>
+    this.collectionSchema.fields?.find(
+      (field) =>
+        field.name === this.collectionSchema.default_sorting_field &&
+        field.index === false,
+    )?.name;
+
   getSortByList = (): ISortByList[] => {
     const sortBy = [{ label: "Default", value: this.collectionSchema.name }];
 
     this.collectionSchema.fields
       ?.filter((field) => {
+        // Typesense rejects sorting on a field that isn't indexed or sortable.
+        if (field.index === false || field.sort === false) return false;
         return (
           ["int32", "float"].includes(field.type) ||
           (field.type === "string" && field.sort)

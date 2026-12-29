@@ -58,12 +58,11 @@ export async function DashboradHomeComponent() {
                     </TableHeader>
                     <TableBody>
                       {typesenseServers.servers.map(
-                        ({ host, id, name }, index) => (
+                        // Leaves the API key out: these props reach the browser.
+                        ({ host, id, name, port, path, protocol }) => (
                           <SingleServerTile
-                            host={host}
-                            id={id}
-                            name={name}
-                            key={index}
+                            server={{ host, id, name, port, path, protocol }}
+                            key={id}
                           />
                         ),
                       )}
@@ -82,16 +81,11 @@ export async function DashboradHomeComponent() {
 }
 
 interface SingleServerTileProps {
-  id: string;
-  name: string;
-  host: string;
+  server: NonNullable<React.ComponentProps<typeof AddServer>["server"]>;
 }
 
-const SingleServerTile: React.FC<SingleServerTileProps> = ({
-  host,
-  id,
-  name,
-}) => {
+const SingleServerTile: React.FC<SingleServerTileProps> = ({ server }) => {
+  const { host, id, name } = server;
   return (
     <TableRow className="">
       <TableCell className="font-mono">
@@ -116,6 +110,7 @@ const SingleServerTile: React.FC<SingleServerTileProps> = ({
               <TooltipContent side="right">View</TooltipContent>
             </Tooltip>
           </TooltipProvider>
+          <AddServer server={server} />
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>

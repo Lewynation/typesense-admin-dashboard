@@ -26,7 +26,11 @@ import { useShowApiResponseInEditorModal } from "./show_api_response_in_editor_d
 
 export const DialogContext = createContext<{
   showCreatedApiKeyDialog: (show: boolean, apiKey: string) => void;
-  showCreateSynonymDialog: (show: boolean, synonym?: SynonymSchema) => void;
+  showCreateSynonymDialog: (
+    show: boolean,
+    synonym?: SynonymSchema,
+    setName?: string,
+  ) => void;
   showCreateStopWordsDialog: (
     show: boolean,
     stopWords?: StopwordSchema,
@@ -35,6 +39,7 @@ export const DialogContext = createContext<{
     show: boolean,
     override?: OverrideSchema,
     readonly?: boolean,
+    setName?: string,
   ) => void;
   showCreatePresetDialog: (
     show: boolean,

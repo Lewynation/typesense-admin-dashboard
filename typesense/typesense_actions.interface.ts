@@ -7,8 +7,14 @@ import {
   AnalyticsRuleCreateSchema,
   AnalyticsRuleDeleteSchema,
   AnalyticsRuleSchema,
+  AnalyticsRuleUpsertSchema,
 } from "typesense/lib/Typesense/AnalyticsRule";
-import { AnalyticsRulesRetrieveSchema } from "typesense/lib/Typesense/AnalyticsRules";
+import {
+  AnalyticsRuleCreateSchemaV1,
+  AnalyticsRuleSchemaV1,
+} from "typesense/lib/Typesense/AnalyticsRuleV1";
+import { AnalyticsRule, AnalyticsRules } from "./types";
+import { ServerCapabilities } from "./server_capabilities";
 import {
   CollectionSchema,
   CollectionUpdateSchema,
@@ -94,7 +100,7 @@ export interface ITypesenseActions {
   updateCollection(
     collectionName: string,
     schema: CollectionUpdateSchema,
-  ): Promise<CollectionSchema>;
+  ): Promise<CollectionUpdateSchema>;
 
   deleteCollection(
     collectionName: string,
@@ -157,16 +163,25 @@ export interface ITypesenseActions {
     collectionName: string,
   ): Promise<SynonymDeleteSchema>;
 
-  createAnalyticsRule(
+  getCapabilities(): Promise<ServerCapabilities>;
+
+  upsertLegacyAnalyticsRule(
     ruleName: string,
-    schema: AnalyticsRuleCreateSchema,
+    schema: AnalyticsRuleCreateSchemaV1,
+  ): Promise<AnalyticsRuleSchemaV1>;
+
+  createAnalyticsRule(schema: AnalyticsRuleCreateSchema): Promise<unknown>;
+
+  updateAnalyticsRule(
+    ruleName: string,
+    schema: AnalyticsRuleUpsertSchema,
   ): Promise<AnalyticsRuleSchema>;
 
-  getAnalyticsRules(): Promise<AnalyticsRulesRetrieveSchema>;
+  getAnalyticsRules(): Promise<AnalyticsRules>;
 
   deleteAnalyticsRule(ruleName: string): Promise<AnalyticsRuleDeleteSchema>;
 
-  getAnalyticsRule(ruleName: string): Promise<AnalyticsRuleSchema>;
+  getAnalyticsRule(ruleName: string): Promise<AnalyticsRule>;
 
   createSearchPreset(
     presetId: string,
@@ -240,6 +255,7 @@ export interface ITypesenseActions {
   cloneCollectionSchema(
     existingCollection: string,
     newCollection: string,
+    copyDocuments?: boolean,
   ): Promise<void>;
 
   exportCollectionDocuments(

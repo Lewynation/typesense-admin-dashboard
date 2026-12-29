@@ -33,7 +33,16 @@ import {
   OverrideDeleteSchema,
   OverrideSchema,
 } from "typesense/lib/Typesense/Override";
-import { AnalyticsRuleCreateSchema } from "typesense/lib/Typesense/AnalyticsRule";
+import {
+  AnalyticsRuleCreateSchema,
+  AnalyticsRuleUpsertSchema,
+} from "typesense/lib/Typesense/AnalyticsRule";
+import { AnalyticsRuleCreateSchemaV1 } from "typesense/lib/Typesense/AnalyticsRuleV1";
+import { SynonymSetCreateSchema } from "typesense/lib/Typesense/SynonymSets";
+import { SynonymItemUpsertSchema } from "typesense/lib/Typesense/SynonymSetItem";
+import { CurationSetUpsertSchema } from "typesense/lib/Typesense/CurationSets";
+import { CurationItemUpsertSchema } from "typesense/lib/Typesense/CurationSetItem";
+import { SearchParams } from "typesense/lib/Typesense/Documents";
 import { PresetCreateSchema } from "typesense/lib/Typesense/Presets";
 import {
   DocumentImportParameters,
@@ -45,16 +54,268 @@ import { ConversationModelCreateSchema } from "typesense/lib/Typesense/Conversat
 import { NLSearchModelCreateSchema } from "typesense/lib/Typesense/NLSearchModels";
 import { StemmingDictionaryCreateSchema } from "typesense/lib/Typesense/StemmingDictionary";
 import { getTypesenseUrl } from "./get_typesense_url";
+import { tryParse } from "@/lib/try_parse";
+import {
+  capabilitiesFromVersion,
+  ServerCapabilities,
+} from "./server_capabilities";
+import { AnalyticsRule, AnalyticsRules, ServerOverview } from "./types";
+
+class TypesenseRequestError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+    this.name = "TypesenseRequestError";
+  }
+}
 import {
   CollectionImportAction,
   CollectionImportDealingWithDirtyData,
 } from "@/zod/enums/document_import_actions";
 
+const CAPABILITIES_TTL_MS = 60 * 1000;
+
 export class TypesenseClientActions implements ITypesenseActions {
   private client: Client;
+  private capabilities?: { value: ServerCapabilities; expiresAt: number };
 
-  constructor(public typesenseClientInstance: Client) {
+  constructor(
+    public typesenseClientInstance: Client,
+    /** Same server, with a long timeout and no retries. */
+    private longRunningClient: Client = typesenseClientInstance,
+  ) {
     this.client = typesenseClientInstance;
+  }
+
+  /** For endpoints or options that the typesense client does not cover. */
+  private async request<T>(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    options: { body?: unknown; timeoutMs?: number } = {},
+  ): Promise<T> {
+    const res = await fetch(
+      `${getTypesenseUrl(this.client.configuration)}${path}`,
+      {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "X-TYPESENSE-API-KEY": this.client.configuration.apiKey,
+        },
+        body:
+          options.body === undefined ? undefined : JSON.stringify(options.body),
+        cache: "no-store",
+        signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
+      },
+    );
+    const text = await res.text();
+    const payload = tryParse(text) as T & { message?: string };
+    if (!res.ok) {
+      throw new TypesenseRequestError(
+        payload?.message ?? `Request failed with HTTP code ${res.status}`,
+        res.status,
+      );
+    }
+    return payload;
+  }
+
+  /**
+   * Works out which API generation the server speaks. Cached briefly, so an
+   * upgraded server is picked up without restarting the dashboard.
+   */
+  async getCapabilities(): Promise<ServerCapabilities> {
+    if (this.capabilities && this.capabilities.expiresAt > Date.now()) {
+      return this.capabilities.value;
+    }
+    const value = await this.detectCapabilities();
+    this.capabilities = { value, expiresAt: Date.now() + CAPABILITIES_TTL_MS };
+    return value;
+  }
+
+  private async detectCapabilities(): Promise<ServerCapabilities> {
+    try {
+      const { version } = await this.request<{ version: string }>(
+        "GET",
+        "/debug",
+        { timeoutMs: 5000 },
+      );
+      const parsed = capabilitiesFromVersion(version);
+      if (parsed) return parsed;
+    } catch (error) {
+      // A key without debug access can still be probed below. Anything else
+      // means the server can't be reached, which callers need to know.
+      if (!(error instanceof TypesenseRequestError)) throw error;
+    }
+    try {
+      await this.request("GET", "/synonym_sets", { timeoutMs: 5000 });
+      return { version: null, isV30Plus: true, isV31Plus: false };
+    } catch (error) {
+      if (!(error instanceof TypesenseRequestError)) throw error;
+      // v29 answers 404 to unknown routes, v30+ answers 401 without access.
+      return {
+        version: null,
+        isV30Plus: error.status !== 404,
+        isV31Plus: false,
+      };
+    }
+  }
+
+  async getOverview(): Promise<ServerOverview> {
+    const [health, debug, metrics, stats] = await Promise.allSettled([
+      this.request<ServerOverview["health"]>("GET", "/health", {
+        timeoutMs: 5000,
+      }),
+      this.request<ServerOverview["debug"]>("GET", "/debug", {
+        timeoutMs: 5000,
+      }),
+      this.request<ServerOverview["metrics"]>("GET", "/metrics.json", {
+        timeoutMs: 5000,
+      }),
+      this.request<ServerOverview["stats"]>("GET", "/stats.json", {
+        timeoutMs: 5000,
+      }),
+    ]);
+    const valueOf = <T>(result: PromiseSettledResult<T>) =>
+      result.status === "fulfilled" ? result.value : null;
+    const errorOf = (name: string, result: PromiseSettledResult<unknown>) =>
+      result.status === "rejected"
+        ? [
+            `${name}: ${result.reason instanceof Error ? result.reason.message : "unavailable"}`,
+          ]
+        : [];
+    return {
+      health: valueOf(health),
+      debug: valueOf(debug),
+      metrics: valueOf(metrics),
+      stats: valueOf(stats),
+      errors: [
+        ...errorOf("/health", health),
+        ...errorOf("/debug", debug),
+        ...errorOf("/metrics.json", metrics),
+        ...errorOf("/stats.json", stats),
+      ],
+    };
+  }
+
+  getSchemaChanges() {
+    return this.client.operations.getSchemaChanges();
+  }
+
+  createSnapshot(snapshotPath: string) {
+    return this.longRunningClient.operations.perform("snapshot", {
+      snapshot_path: snapshotPath,
+    });
+  }
+
+  compactDatabase() {
+    return this.longRunningClient.operations.perform("db/compact");
+  }
+
+  clearCache() {
+    return this.client.operations.perform("cache/clear");
+  }
+
+  setSlowRequestThreshold(milliseconds: number) {
+    return this.request<{ success: boolean }>("POST", "/config", {
+      body: { "log-slow-requests-time-ms": milliseconds },
+    });
+  }
+
+  async countDocuments(collectionName: string, filterBy: string) {
+    const params: SearchParams<object, string> = {
+      q: "*",
+      filter_by: filterBy,
+      per_page: 0,
+    };
+    const { found } = await this.client
+      .collections(collectionName)
+      .documents()
+      .search(params);
+    return found;
+  }
+
+  updateDocumentsByFilter(
+    collectionName: string,
+    filterBy: string,
+    document: object,
+  ) {
+    return this.longRunningClient
+      .collections(collectionName)
+      .documents()
+      .update(document, { filter_by: filterBy });
+  }
+
+  deleteDocumentsByFilter(collectionName: string, filterBy: string) {
+    return this.longRunningClient
+      .collections(collectionName)
+      .documents()
+      .delete({ filter_by: filterBy });
+  }
+
+  // Synonym and curation sets (v30+)
+
+  getSynonymSets() {
+    return this.client.synonymSets().retrieve();
+  }
+
+  getSynonymSet(setName: string) {
+    return this.client.synonymSets(setName).retrieve();
+  }
+
+  upsertSynonymSet(setName: string, schema: SynonymSetCreateSchema) {
+    return this.client.synonymSets(setName).upsert(schema);
+  }
+
+  deleteSynonymSet(setName: string) {
+    return this.client.synonymSets(setName).delete();
+  }
+
+  getSynonymSetItem(setName: string, itemId: string) {
+    return this.client.synonymSets(setName).items(itemId).retrieve();
+  }
+
+  upsertSynonymSetItem(
+    setName: string,
+    itemId: string,
+    schema: SynonymItemUpsertSchema,
+  ) {
+    return this.client.synonymSets(setName).items().upsert(itemId, schema);
+  }
+
+  deleteSynonymSetItem(setName: string, itemId: string) {
+    return this.client.synonymSets(setName).items(itemId).delete();
+  }
+
+  getCurationSets() {
+    return this.client.curationSets().retrieve();
+  }
+
+  getCurationSet(setName: string) {
+    return this.client.curationSets(setName).retrieve();
+  }
+
+  upsertCurationSet(setName: string, schema: CurationSetUpsertSchema) {
+    return this.client.curationSets(setName).upsert(schema);
+  }
+
+  deleteCurationSet(setName: string) {
+    return this.client.curationSets(setName).delete();
+  }
+
+  upsertCurationSetItem(
+    setName: string,
+    itemId: string,
+    schema: OverrideCreateSchema,
+  ) {
+    return this.client
+      .curationSets(setName)
+      .items(itemId)
+      .upsert(schema as CurationItemUpsertSchema);
+  }
+
+  deleteCurationSetItem(setName: string, itemId: string) {
+    return this.client.curationSets(setName).items(itemId).delete();
   }
 
   async getHealth(): Promise<HealthResponse> {
@@ -103,8 +364,8 @@ export class TypesenseClientActions implements ITypesenseActions {
   updateCollection(
     collectionName: string,
     schema: CollectionUpdateSchema,
-  ): Promise<CollectionSchema> {
-    return this.client.collections(collectionName).update(schema);
+  ): Promise<CollectionUpdateSchema> {
+    return this.longRunningClient.collections(collectionName).update(schema);
   }
 
   deleteCollection(collectionName: string, compactStore?: boolean) {
@@ -216,26 +477,75 @@ export class TypesenseClientActions implements ITypesenseActions {
   async createCollection(
     schema: CollectionCreateSchema,
   ): Promise<CollectionSchema> {
-    return this.client.collections().create(schema);
+    // Typesense only answers once it has downloaded the embedding models, and a
+    // retry in the meantime would try to create the collection twice.
+    const hasEmbedding = schema.fields?.some((field) => "embed" in field);
+    const client = hasEmbedding ? this.longRunningClient : this.client;
+    return client.collections().create(schema);
   }
 
-  async createAnalyticsRule(
+  /** Pre v30 rule format. */
+  async upsertLegacyAnalyticsRule(
     ruleName: string,
-    schema: AnalyticsRuleCreateSchema,
+    schema: AnalyticsRuleCreateSchemaV1,
+  ) {
+    return this.client.analyticsV1.rules().upsert(ruleName, schema);
+  }
+
+  async createAnalyticsRule(schema: AnalyticsRuleCreateSchema) {
+    return this.client.analytics.rules().create(schema);
+  }
+
+  async updateAnalyticsRule(
+    ruleName: string,
+    schema: AnalyticsRuleUpsertSchema,
   ) {
     return this.client.analytics.rules().upsert(ruleName, schema);
   }
 
-  async getAnalyticsRules() {
-    return this.client.analytics.rules().retrieve();
+  async getAnalyticsRules(): Promise<AnalyticsRules> {
+    const { isV30Plus } = await this.getCapabilities();
+    if (isV30Plus) {
+      return {
+        format: "v30",
+        rules: await this.client.analytics.rules().retrieve(),
+      };
+    }
+    const { rules } = await this.client.analyticsV1.rules().retrieve();
+    return { format: "legacy", rules };
+  }
+
+  async getAnalyticsRule(ruleName: string): Promise<AnalyticsRule> {
+    const { isV30Plus } = await this.getCapabilities();
+    if (isV30Plus) {
+      return {
+        format: "v30",
+        rule: await this.client.analytics.rules(ruleName).retrieve(),
+      };
+    }
+    return {
+      format: "legacy",
+      rule: await this.client.analyticsV1.rules(ruleName).retrieve(),
+    };
   }
 
   async deleteAnalyticsRule(ruleName: string) {
+    // Same endpoint in both formats.
     return this.client.analytics.rules(ruleName).delete();
   }
 
-  async getAnalyticsRule(ruleName: string) {
-    return this.client.analytics.rules(ruleName).retrieve();
+  getAnalyticsStatus() {
+    return this.request<Record<string, number>>("GET", "/analytics/status");
+  }
+
+  flushAnalytics() {
+    return this.request<{ ok: boolean }>("POST", "/analytics/flush");
+  }
+
+  getAnalyticsEvents(ruleName: string, userId: string, limit: number) {
+    return this.client.analytics
+      .events()
+      .retrieve({ name: ruleName, user_id: userId, n: limit });
   }
 
   async createSearchPreset(
@@ -338,29 +648,22 @@ export class TypesenseClientActions implements ITypesenseActions {
   }
 
   async deleteStemmingDictionary(dictionaryId: string) {
-    const baseUrl = getTypesenseUrl(this.client.configuration);
-    await fetch(`${baseUrl}/stemming/dictionaries/${dictionaryId}`, {
-      method: "DELETE",
-      headers: {
-        "X-TYPESENSE-API-KEY": this.client.configuration.apiKey,
-      },
-    });
+    await this.request(
+      "DELETE",
+      `/stemming/dictionaries/${encodeURIComponent(dictionaryId)}`,
+    );
   }
 
   async cloneCollectionSchema(
     existingCollection: string,
     newCollection: string,
+    copyDocuments = false,
   ) {
-    const baseUrl = getTypesenseUrl(this.client.configuration);
-    await fetch(`${baseUrl}/collections?src_name=${existingCollection}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-TYPESENSE-API-KEY": this.client.configuration.apiKey,
-      },
-      body: JSON.stringify({
-        name: newCollection,
-      }),
+    const query = new URLSearchParams({ src_name: existingCollection });
+    if (copyDocuments) query.set("copy_documents", "true");
+    await this.request("POST", `/collections?${query}`, {
+      body: { name: newCollection },
+      timeoutMs: copyDocuments ? 600_000 : undefined,
     });
   }
 

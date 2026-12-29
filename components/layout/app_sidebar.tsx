@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  Activity,
   BookType,
   FileStack,
   FlaskConical,
@@ -9,10 +10,14 @@ import {
   Languages,
   Library,
   LineChart,
+  Pin,
+  Replace,
   ShieldBan,
   SlidersHorizontal,
   Sparkles,
+  Wrench,
 } from "lucide-react";
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import { NavProjects } from "@/components/layout/nav-projects";
 import { TeamSwitcher } from "@/components/layout/team_switcher";
 import {
@@ -27,9 +32,26 @@ import { NavThemeToggle } from "./nav_bottom";
 const data = {
   projects: [
     {
+      name: "Overview",
+      url: "overview",
+      icon: Activity,
+    },
+    {
       name: "Collections",
       url: "collections",
       icon: Library,
+    },
+    {
+      name: "Synonym Sets",
+      url: "synonym-sets",
+      icon: Replace,
+      isV30Plus: true,
+    },
+    {
+      name: "Curation Sets",
+      url: "curation-sets",
+      icon: Pin,
+      isV30Plus: true,
     },
     {
       name: "API Keys",
@@ -71,11 +93,16 @@ const data = {
       url: "nl-search-models",
       icon: Languages,
     },
-    // {
-    //   name: "Playground",
-    //   url: "playground",
-    //   icon: FlaskConical,
-    // },
+    {
+      name: "Playground",
+      url: "playground",
+      icon: FlaskConical,
+    },
+    {
+      name: "Operations",
+      url: "operations",
+      icon: Wrench,
+    },
   ],
 };
 
@@ -83,13 +110,18 @@ export function AppSidebar({
   serverId,
   ...props
 }: React.ComponentProps<typeof Sidebar> & { serverId: string }) {
+  const { isV30Plus } = useServerCapabilities();
+  const projects = data.projects.filter(
+    (project) => isV30Plus || !project.isV30Plus,
+  );
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <TeamSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        <NavProjects projects={data.projects} serverId={serverId} />
+        <NavProjects projects={projects} serverId={serverId} />
       </SidebarContent>
       <SidebarFooter>
         <NavThemeToggle />

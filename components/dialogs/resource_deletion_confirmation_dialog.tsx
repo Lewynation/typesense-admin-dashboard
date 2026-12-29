@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { ServerActionResult } from "@/actions/create_server_action";
+import { unwrapServerAction } from "@/lib/unwrap_server_action";
 
 const ShowResourceDeletionConfirmationDialog = ({
   setShowDialog,
@@ -42,16 +43,11 @@ const ShowResourceDeletionConfirmationDialog = ({
           <AlertDialogAction
             className="font-mono"
             onClick={() =>
-              toast.promise(deleteHandler(), {
+              toast.promise(unwrapServerAction(deleteHandler()), {
                 loading: `Deleting ${resource}`,
                 error: (e) =>
                   e instanceof Error ? e.message : `Error deleting ${resource}`,
-                success: (val) => {
-                  if (!val.success) {
-                    return val.error;
-                  }
-                  return `Succesfully deleted ${resource}`;
-                },
+                success: `Succesfully deleted ${resource}`,
                 className: "font-mono",
               })
             }

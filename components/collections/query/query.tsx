@@ -13,6 +13,10 @@ import {
   Stats,
 } from "react-instantsearch";
 import HitComponent from "./hit_component";
+import {
+  NonIndexedDefaultSortBanner,
+  SearchResultsOrError,
+} from "./search_feedback";
 import { BarLoaderFullScreenWidth } from "@/components/ui/bar_loader";
 import TypesenseErrorComponent from "@/components/shared/error";
 import { useQuery } from "@/hooks/use_query";
@@ -33,14 +37,20 @@ const Query = ({ schemaName }: { schemaName: string }) => {
     setShowCollectionDocumentDeletionConfirmationDialog,
   } = useShowCollectionDocumentDeletionConfirmationDialog();
 
+  const nonIndexedDefaultSortField =
+    schemaManipulator?.getNonIndexedDefaultSortField();
+
   const instantSearrch = schemaManipulator && (
     <InstantSearch
       indexName={schemaManipulator?.getSchemaName()}
-      searchClient={schemaManipulator?.typesenseAdapter.searchClient}
+      searchClient={schemaManipulator.searchClient}
     >
       <EditCollectionDocumentDialog />
       <CollectionDocumentDeletionConfirmationDialog />
       <Configure hitsPerPage={10} />
+      {nonIndexedDefaultSortField && (
+        <NonIndexedDefaultSortBanner fieldName={nonIndexedDefaultSortField} />
+      )}
 
       <div className="flex">
         <aside className="w-1/3 px-5 py-5 mt-2 bg-card rounded-lg">
@@ -85,24 +95,26 @@ const Query = ({ schemaName }: { schemaName: string }) => {
         </aside>
         <main className="w-full px-6 py-5">
           <SearchBox />
-          <Stats />
-          <Hits
-            hitComponent={(hit) => {
-              const fields = schemaManipulator?.getFields(hit.hit);
-              if (!fields) return null;
-              return (
-                <HitComponent
-                  hit={hit.hit}
-                  keys={fields}
-                  handleDocumentDelete={
-                    setShowCollectionDocumentDeletionConfirmationDialog
-                  }
-                  handleDocumentEdit={setShowEditCollectionDocumentDialog}
-                />
-              );
-            }}
-          />
-          <Pagination />
+          <SearchResultsOrError>
+            <Stats />
+            <Hits
+              hitComponent={(hit) => {
+                const fields = schemaManipulator?.getFields(hit.hit);
+                if (!fields) return null;
+                return (
+                  <HitComponent
+                    hit={hit.hit}
+                    keys={fields}
+                    handleDocumentDelete={
+                      setShowCollectionDocumentDeletionConfirmationDialog
+                    }
+                    handleDocumentEdit={setShowEditCollectionDocumentDialog}
+                  />
+                );
+              }}
+            />
+            <Pagination />
+          </SearchResultsOrError>
         </main>
       </div>
     </InstantSearch>

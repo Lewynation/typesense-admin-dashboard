@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useApiKey } from "@/swr/use_api_key";
+import { formatExpiry } from "@/lib/date_format";
 import { CircularSpinner } from "../ui/circular_spinner";
 
 const ShowApiKeyDetailsDialog = ({
@@ -23,17 +24,6 @@ const ShowApiKeyDetailsDialog = ({
   keyId: number | undefined;
 }) => {
   const { apiKey, error, isLoading } = useApiKey(keyId!);
-
-  const formatDate = (date?: number): string | null => {
-    if (!date) return null;
-    const formattedDate = new Date(date * 1000).toLocaleDateString("en-US", {
-      weekday: "short",
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-    return formattedDate;
-  };
 
   return (
     <Dialog
@@ -63,7 +53,7 @@ const ShowApiKeyDetailsDialog = ({
               />
               <SingleKeyDesc
                 label="ExpiresAt"
-                value={formatDate(apiKey.expires_at) ?? "No expiry date"}
+                value={formatExpiry(apiKey.expires_at)}
               />
               <SingleKeyDesc
                 label="Actions"

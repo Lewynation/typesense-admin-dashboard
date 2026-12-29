@@ -7,14 +7,17 @@ import {
 } from "@/components/ui/tooltip";
 import { Eye, Pencil, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AnalyticsRuleSchema } from "typesense/lib/Typesense/AnalyticsRule";
+import AnalyticsEventsDialog from "./analytics_events_dialog";
 import { useShowAnalyticsRuleDetailsDialog } from "../dialogs/analytics_rule_details_dialog";
 import { useShowResourceDeletionConfirmationDialog } from "../dialogs/resource_deletion_confirmation_dialog";
 import { useParams } from "next/navigation";
 import { deleteAnalyticsRule } from "@/actions";
 import Link from "next/link";
 
-const AnalyticsRulesRowActions = (analyticsRule: AnalyticsRuleSchema) => {
+const AnalyticsRulesRowActions = (analyticsRule: {
+  name: string;
+  hasEventLog: boolean;
+}) => {
   const params = useParams<{ id: string }>();
 
   const { AnalyticsRuleDetailsDialog, setShowAnalyticsRuleDetailsDialog } =
@@ -31,6 +34,9 @@ const AnalyticsRulesRowActions = (analyticsRule: AnalyticsRuleSchema) => {
     <div className="flex items-center justify-center gap-2">
       <AnalyticsRuleDetailsDialog />
       <ResourceDeletionConfirmationDialog />
+      {analyticsRule.hasEventLog && (
+        <AnalyticsEventsDialog ruleName={analyticsRule.name} />
+      )}
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>

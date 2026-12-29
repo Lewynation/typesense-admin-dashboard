@@ -9,12 +9,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Controller } from "react-hook-form";
-import { ConversationModelTypeSchema } from "@/zod/create_conversation_model";
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import { useCreateNLSearchModelFieldForm } from "./create_nl_search_model_dialog";
 import { NLSearchModelTypeSchema } from "@/zod/create_nl_search_model";
 
 export const NLModelProviderSelection = () => {
   const { control } = useCreateNLSearchModelFieldForm();
+  const { isV30Plus } = useServerCapabilities();
   return (
     <div className="grid gap-3 my-3">
       <Label className="font-mono">Model Provider</Label>
@@ -35,12 +36,15 @@ export const NLModelProviderSelection = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectLabel className="font-mono">
-                  Conversation Model Providers
-                </SelectLabel>
+                <SelectLabel className="font-mono">Model Providers</SelectLabel>
                 <SelectItem className="font-mono" value="openai">
                   OpenAI
                 </SelectItem>
+                {isV30Plus && (
+                  <SelectItem className="font-mono" value="azure">
+                    Azure OpenAI
+                  </SelectItem>
+                )}
                 <SelectItem className="font-mono" value="gcp">
                   GCP Vertex
                 </SelectItem>

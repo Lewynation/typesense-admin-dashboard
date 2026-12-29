@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createSynonym } from "@/actions";
+import { createSynonym, upsertSynonymSetItem } from "@/actions";
 import { toast } from "sonner";
 import { SynonymSchema } from "typesense/lib/Typesense/Synonym";
 import {
@@ -31,10 +31,13 @@ const ShowCreateSynonymDialog = ({
   setShowDialog,
   showDialog,
   synonym,
+  setName,
 }: {
   showDialog: boolean;
   setShowDialog: Dispatch<SetStateAction<boolean>>;
   synonym: SynonymSchema | undefined;
+  /** v30+: the synonym set to save to, instead of the current collection. */
+  setName: string | undefined;
 }) => {
   const isSynonymEdit = !!synonym;
   const params = useParams() as { id: string; name: string };
@@ -73,12 +76,9 @@ const ShowCreateSynonymDialog = ({
         locale,
         symbols_to_index: symbolsToIndex,
       };
-      const createdSynonym = await createSynonym(
-        params.id,
-        id,
-        params.name,
-        synonym,
-      );
+      const createdSynonym = setName
+        ? await upsertSynonymSetItem(params.id, setName, id, synonym)
+        : await createSynonym(params.id, id, params.name, synonym);
       if (!createdSynonym.success) {
         setError("root", {
           message: createdSynonym.error,
@@ -232,20 +232,24 @@ const ShowCreateSynonymDialog = ({
 export const useCreateSynonymDialog = () => {
   const [showDialog, setShowDialog] = useState(false);
   const [synonym, setSynonym] = useState<SynonymSchema | undefined>();
+  const [setName, setSetName] = useState<string | undefined>();
 
   const CreateSynonymDialog = () => (
     <ShowCreateSynonymDialog
       showDialog={showDialog}
       setShowDialog={setShowDialog}
       synonym={synonym}
+      setName={setName}
     />
   );
 
   const setShowCreateSynonymDialog = (
     show: boolean,
     synonym?: SynonymSchema,
+    setName?: string,
   ) => {
     setShowDialog(show);
+    setSetName(setName);
     setSynonym(synonym);
   };
 

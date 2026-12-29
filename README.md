@@ -4,6 +4,11 @@
 
 ![UI Light mde](assets/images/ui_light.png)
 
+
+## Supported Typesense versions
+
+The dashboard works with Typesense v29 and v30+, and picks the right API for each connected server. It has also been tested with a v31 release candidate. Features that need a newer server, such as synonym sets and curation sets (v30+), only show up when the server supports them.
+
 ## Project goals
 
 The project aims to provide a user friendly interface to manage your typesense server.

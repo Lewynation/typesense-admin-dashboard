@@ -14,6 +14,9 @@ import { Controller } from "react-hook-form";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
 
+// Radix Select items can't have an empty value.
+const NO_DEFAULT_SORT = "__none__";
+
 const CollectionIdentity = ({
   isCollectionEdit = false,
 }: {
@@ -41,9 +44,9 @@ const CollectionIdentity = ({
         render={({ field }) => (
           <Select
             disabled={isCollectionEdit}
-            value={field.value}
+            value={field.value ?? ""}
             onValueChange={(val) => {
-              field.onChange(val);
+              field.onChange(val === NO_DEFAULT_SORT ? undefined : val);
             }}
           >
             <SelectTrigger className="w-full my-2 font-mono">
@@ -62,20 +65,29 @@ const CollectionIdentity = ({
                       Create Some Fields First
                     </SelectLabel>
                   ))}
+                {field.value && (
+                  <SelectItem className="font-mono" value={NO_DEFAULT_SORT}>
+                    None
+                  </SelectItem>
+                )}
                 {fields &&
                   fields
                     .filter(
-                      (field) =>
-                        field.fieldType === "int32" ||
-                        field.fieldType === "float",
+                      ({ fieldType, index, name }) =>
+                        (fieldType === "int32" || fieldType === "float") &&
+                        // A field picked before its indexing was turned off
+                        // stays visible, but can't be picked again.
+                        (index !== false || name === field.value),
                     )
-                    .map((field, index) => (
+                    .map(({ name, index }) => (
                       <SelectItem
-                        key={index}
+                        key={name}
                         className="font-mono"
-                        value={field.name}
+                        value={name}
+                        disabled={index === false}
                       >
-                        {field.name}
+                        {name}
+                        {index === false && " (not indexed)"}
                       </SelectItem>
                     ))}
               </SelectGroup>

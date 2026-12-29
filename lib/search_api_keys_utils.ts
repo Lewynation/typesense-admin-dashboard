@@ -32,7 +32,7 @@ export const getEpochTimes = (expiry: ExpiryDuration): number => {
     case "90days":
       return Date.now() + epochTime.NINETYDAYS;
     case "NoExpiration":
-      return Date.now() + epochTime.NEVER;
+      return epochTime.NEVER_EXPIRES_AT * 1000;
     default:
       const _exhaustiveCheck: never = expiry;
       return _exhaustiveCheck;
@@ -74,9 +74,4 @@ const generateKeySchema = ({
   return schema;
 };
 
-const formatDate = (unformatedDate: number) => {
-  const formatedDate = new Date(unformatedDate);
-  return formatedDate;
-};
-
-export { validateSearchCheckBoxes, generateKeySchema, formatDate };
+export { validateSearchCheckBoxes, generateKeySchema };

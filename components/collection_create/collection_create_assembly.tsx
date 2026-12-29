@@ -12,6 +12,7 @@ import {
 import {
   CreateCollection,
   CreateCollectionSchema,
+  NewCollectionSchema,
 } from "@/zod/create_collection";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
@@ -43,7 +44,9 @@ const CollectionCreateAssembly = ({
   const isCollectionEdit = !!collectionToEdit;
   const methods = useForm<CreateCollection>({
     defaultValues: collectionToEdit,
-    resolver: zodResolver(CreateCollectionSchema),
+    resolver: zodResolver(
+      isCollectionEdit ? CreateCollectionSchema : NewCollectionSchema,
+    ),
   });
   const params = useParams<{ id: string }>();
 

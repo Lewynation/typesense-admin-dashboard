@@ -1,9 +1,9 @@
 import { CreateAnalyticsRuleField } from "@/zod/create_analytics_rule";
-import { AnalyticsRuleCreateSchema } from "typesense/lib/Typesense/AnalyticsRule";
+import { AnalyticsRuleCreateSchemaV1 } from "typesense/lib/Typesense/AnalyticsRuleV1";
 
 export const generateAnalyticsRuleCreateSchemaFromZodModel = (
   zodModel: CreateAnalyticsRuleField,
-): AnalyticsRuleCreateSchema => {
+): AnalyticsRuleCreateSchemaV1 => {
   return {
     type: zodModel.type,
     params: {

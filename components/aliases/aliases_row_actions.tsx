@@ -5,7 +5,8 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "@/components/ui/tooltip";
-import { Trash } from "lucide-react";
+import { Pencil, Trash } from "lucide-react";
+import { useCreateAliasDialog } from "../dialogs/create_alias_dialog";
 import { Button } from "@/components/ui/button";
 import { CollectionAliasSchema } from "typesense/lib/Typesense/Aliases";
 import { useShowResourceDeletionConfirmationDialog } from "../dialogs/resource_deletion_confirmation_dialog";
@@ -22,9 +23,22 @@ const AliasesRowActions = (alias: CollectionAliasSchema) => {
     "Alias",
   );
 
+  const { CreateAliasDialog, setShowCreateAliasDialog } =
+    useCreateAliasDialog(alias);
+
   return (
     <div className="flex items-center justify-center gap-2">
       <ResourceDeletionConfirmationDialog />
+      <CreateAliasDialog />
+      <Button
+        variant="outline"
+        size="icon"
+        title="Edit"
+        onClick={() => setShowCreateAliasDialog(true)}
+      >
+        <Pencil className="h-5 w-5 text-muted-foreground" />
+        <span className="sr-only">Edit</span>
+      </Button>
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>

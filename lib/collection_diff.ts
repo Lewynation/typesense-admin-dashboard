@@ -3,7 +3,10 @@ import {
   CreateCollectionField,
 } from "@/zod/create_collection";
 
+import { advancedSettingsToApi } from "./collection_field_settings";
+
 interface FieldPatchOperation {
+  [setting: string]: unknown;
   name: string;
   drop?: true;
   type?: string;
@@ -142,6 +145,13 @@ const areArraysEqual = (
   return arr1.every((val, idx) => val === arr2[idx]);
 };
 
+/** The form stores "no embedding" as a provider of its own. */
+const activeEmbedding = ({ autoEmbeddingField }: CreateCollectionField) =>
+  autoEmbeddingField?.provider &&
+  autoEmbeddingField.provider.type !== "_No Embedding_"
+    ? autoEmbeddingField
+    : undefined;
+
 const hasFieldChanged = (
   original: CreateCollectionField,
   updated: CreateCollectionField,
@@ -155,19 +165,24 @@ const hasFieldChanged = (
     original.sort !== updated.sort ||
     original.infix !== updated.infix ||
     original.stem !== updated.stem ||
-    original.rangeIndex !== updated.rangeIndex ||
+    // Typesense leaves range_index out when it is off.
+    !!original.rangeIndex !== !!updated.rangeIndex ||
     original.store !== updated.store ||
-    original.locale !== updated.locale ||
+    // Typesense reports an unset locale as "", the form as undefined.
+    (original.locale || undefined) !== (updated.locale || undefined) ||
     original.numberOfDimensions !== updated.numberOfDimensions ||
     original.vectorDistance !== updated.vectorDistance ||
-    original.reference !== updated.reference
+    original.reference !== updated.reference ||
+    original.stemDictionary !== updated.stemDictionary ||
+    original.truncateLength !== updated.truncateLength ||
+    original.trackMissingValues !== updated.trackMissingValues
   ) {
     return true;
   }
 
   // Compare auto embedding field
-  const origEmbed = original.autoEmbeddingField;
-  const updEmbed = updated.autoEmbeddingField;
+  const origEmbed = activeEmbedding(original);
+  const updEmbed = activeEmbedding(updated);
 
   // If one has embedding and the other doesn't
   if (!!origEmbed !== !!updEmbed) {
@@ -265,7 +280,7 @@ export const convertFieldToApiFormat = (
   const provider = field.autoEmbeddingField?.provider;
   let modelConfig: unknown | undefined = undefined;
 
-  if (provider) {
+  if (provider && provider.type !== "_No Embedding_") {
     const { type, ...other } = provider;
     modelConfig = other;
   }
@@ -274,6 +289,7 @@ export const convertFieldToApiFormat = (
   const embedFieldPresent = !!embedFrom && !!modelConfig;
 
   const result: FieldPatchOperation = {
+    ...advancedSettingsToApi(field),
     name: field.name,
     type: field.fieldType,
   };
