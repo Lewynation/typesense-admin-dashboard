@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Editor } from "@monaco-editor/react";
 import { CircularSpinner } from "../ui/circular_spinner";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 
 const ShowApiResponseInEditorDialog = ({
   setShowDialog,

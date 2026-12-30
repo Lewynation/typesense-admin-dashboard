@@ -15,6 +15,7 @@ import {
   Eye,
   FileMinus,
   LogOut,
+  MessagesSquare,
   MoreVertical,
   Sparkles,
   Trash,
@@ -35,10 +36,12 @@ import { useExportCollectionDocumentsDialog } from "../dialogs/export_collection
 import { useShowImportCollectionDocumentsFromFileDialog } from "../dialogs/import_collection_documents_from_file";
 import { useShowResourceDeletionConfirmationDialog } from "../dialogs/resource_deletion_confirmation_dialog";
 import { useParams } from "next/navigation";
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import { deleteCollection } from "@/actions";
 
 const CollectionRowActions = (collection: CollectionSchema) => {
   const params = useParams<{ id: string }>();
+  const { isV30Plus } = useServerCapabilities();
   const {
     ResourceDeletionConfirmationDialog,
     setShowResourceDeletionConfirmationDialog,
@@ -84,6 +87,22 @@ const CollectionRowActions = (collection: CollectionSchema) => {
           <TooltipContent side="right">View</TooltipContent>
         </Tooltip>
       </TooltipProvider>
+      {isV30Plus && (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href={`/server/${params.id}/chat?collection=${encodeURIComponent(collection.name)}`}
+                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors md:h-8 md:w-8 hover:text-foreground text-muted-foreground`}
+              >
+                <MessagesSquare className="h-5 w-5" />
+                <span className="sr-only">Chat</span>
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right">Chat</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>

@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Editor } from "@monaco-editor/react";
 import { CircularSpinner } from "../ui/circular_spinner";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 import { useInstantSearch } from "react-instantsearch";
 import z from "zod";
 import { SubmitHandler, useForm } from "react-hook-form";

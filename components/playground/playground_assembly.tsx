@@ -17,7 +17,7 @@ import { DocumentationLinks } from "@/config/documentaion_links";
 import { parseJsonObject } from "@/lib/parse_json_object";
 import { useCollections } from "@/swr/use_collections";
 import { Editor } from "@monaco-editor/react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 import { useState } from "react";
 import useSWR from "swr";
 

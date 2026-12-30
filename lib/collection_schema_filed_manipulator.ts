@@ -1,5 +1,6 @@
 import { ITypesenseAuthData } from "@/zod/create_typesense_server";
 import TypesenseInstantsearchAdapter from "typesense-instantsearch-adapter";
+import { vectorFields } from "./vector_fields";
 import { withFacetSearch } from "./facet_search_client";
 import { CollectionSchema } from "typesense/lib/Typesense/Collection";
 
@@ -54,6 +55,8 @@ export class CollectionSchemaFieldManipulator {
         .join(",") ?? ""
     );
   };
+
+  getVectorFields = (): string[] => vectorFields(this.collectionSchema);
 
   /** The default sorting field, if searches fail because it isn't indexed. */
   getNonIndexedDefaultSortField = (): string | undefined =>

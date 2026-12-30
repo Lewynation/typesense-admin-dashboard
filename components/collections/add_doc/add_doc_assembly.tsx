@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useCollection } from "@/swr/use_collection";
 import { useParams } from "next/navigation";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 import z from "zod";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";

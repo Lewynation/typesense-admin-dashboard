@@ -48,7 +48,8 @@ export const DialogContext = createContext<{
   ) => void;
   showCreateConversationModelDialog: (
     show: boolean,
-    preset?: ConversationModelSchema | LocalConversationModel,
+    model?: ConversationModelSchema | LocalConversationModel,
+    isDuplicate?: boolean,
     readonly?: boolean,
   ) => void;
   showCreateNLSearchModelDialog: (
@@ -91,7 +92,7 @@ const DialogProvider = ({ children }: { children: ReactNode }) => {
   const { CreateStopWordsDialog, setShowCreateStopWordsDialog } =
     useCreateStopWordsDialog();
   const {
-    CreateConversationModelDialog,
+    createConversationModelDialog,
     setShowCreateConversationModelDialog,
   } = useCreateConversationModelDialog();
   const { CreateNLserachModelDialog, setShowCreateNLSearchModelDialog } =
@@ -126,7 +127,7 @@ const DialogProvider = ({ children }: { children: ReactNode }) => {
       <CreateCurationDialog />
       <CreatePresetDialog />
       <CreateStopWordsDialog />
-      <CreateConversationModelDialog />
+      {createConversationModelDialog}
       <CreateNLserachModelDialog />
       <CreateStemmingDictionaryDialog />
       <CloneCollectionSchemaDialog />

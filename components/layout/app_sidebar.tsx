@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import * as React from "react";
 import {
   Activity,
+  BookOpen,
   BookType,
   FileStack,
   FlaskConical,
@@ -10,6 +12,7 @@ import {
   Languages,
   Library,
   LineChart,
+  MessagesSquare,
   Pin,
   Replace,
   ShieldBan,
@@ -25,6 +28,9 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { NavThemeToggle } from "./nav_bottom";
@@ -89,6 +95,11 @@ const data = {
       icon: Sparkles,
     },
     {
+      name: "Chat",
+      url: "chat",
+      icon: MessagesSquare,
+    },
+    {
       name: "NL Search Models",
       url: "nl-search-models",
       icon: Languages,
@@ -124,6 +135,16 @@ export function AppSidebar({
         <NavProjects projects={projects} serverId={serverId} />
       </SidebarContent>
       <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="Guides">
+              <Link href="/guides" target="_blank">
+                <BookOpen />
+                <span className="font-mono">Guides</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <NavThemeToggle />
       </SidebarFooter>
       <SidebarRail />

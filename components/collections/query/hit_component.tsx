@@ -2,15 +2,20 @@ import { Button } from "@/components/ui/button";
 import { removeKeys } from "@/lib/remove_keys_from_object";
 import { Pencil, Trash } from "lucide-react";
 import { Highlight } from "react-instantsearch";
+import { HideFieldButton } from "./hidden_fields";
 
 const HitComponent = ({
   hit,
   keys,
+  hiddenFields,
+  onHideField,
   handleDocumentDelete,
   handleDocumentEdit,
 }: {
   hit: any;
   keys: Record<"inSchema" | "notInSchema", string[]>;
+  hiddenFields: string[];
+  onHideField: (field: string) => void;
   handleDocumentEdit: (
     show: boolean,
     document: string,
@@ -18,6 +23,12 @@ const HitComponent = ({
   ) => void;
   handleDocumentDelete: (show: boolean, documentId: string) => void;
 }) => {
+  // The schema names nested fields without the position in an array.
+  const toFieldName = (fieldPath: string) =>
+    fieldPath.replace(/\.\d+(?=\.|$)/g, "");
+  const isShown = (fieldPath: string) =>
+    !hiddenFields.includes(toFieldName(fieldPath));
+
   // Check if a field has highlight data
   const hasHighlightData = (fieldPath: string, hit: any): boolean => {
     const parts = fieldPath.split(/\.|\[|\]/).filter(Boolean);
@@ -96,20 +107,28 @@ const HitComponent = ({
     if (typeof value === "object") {
       return (
         <div className="flex flex-col gap-1 mt-1 ml-4">
-          {Object.entries(value).map(([key, val], index) => (
-            <div key={index} className="flex gap-3">
-              <p className="font-semibold font-mono text-sm shrink-0">{key}</p>
-              <p className="shrink-0">:</p>
-              <div className="flex-1 min-w-0">
-                <RenderValue
-                  value={val}
-                  fieldPath={`${fieldPath}.${key}`}
-                  hit={hit}
-                  depth={depth}
+          {Object.entries(value)
+            .filter(([key]) => isShown(`${fieldPath}.${key}`))
+            .map(([key, val], index) => (
+              <div key={index} className="flex gap-3">
+                <p className="font-semibold font-mono text-sm shrink-0">
+                  {key}
+                </p>
+                <p className="shrink-0">:</p>
+                <HideFieldButton
+                  field={toFieldName(`${fieldPath}.${key}`)}
+                  onHide={onHideField}
                 />
+                <div className="flex-1 min-w-0">
+                  <RenderValue
+                    value={val}
+                    fieldPath={`${fieldPath}.${key}`}
+                    hit={hit}
+                    depth={depth}
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
         </div>
       );
     }
@@ -118,77 +137,43 @@ const HitComponent = ({
     return <span>{JSON.stringify(value)}</span>;
   };
 
+  const renderField = (field: string) => {
+    const isComplex = typeof hit[field] === "object" && hit[field] !== null;
+
+    return (
+      <div key={field} className="flex flex-col gap-0 my-2">
+        <div className="flex gap-3">
+          <p className="font-semibold font-mono shrink-0">{field}</p>
+          <p className="shrink-0">:</p>
+          <HideFieldButton field={field} onHide={onHideField} />
+          {!isComplex && (
+            <div className="font-mono break-all flex-1 min-w-0">
+              <RenderValue value={hit[field]} fieldPath={field} hit={hit} />
+            </div>
+          )}
+        </div>
+        {isComplex && (
+          <div className="font-mono break-all">
+            <RenderValue value={hit[field]} fieldPath={field} hit={hit} />
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="flex flex-col w-full gap-1 px-3 py-3 my-3 bg-card rounded-md">
       <div>
         {keys.notInSchema
           .filter((k) => !["text_match_info", "text_match"].includes(k))
-          .map((field, index) => {
-            const isComplex =
-              typeof hit[field] === "object" && hit[field] !== null;
-
-            return (
-              <div key={index} className="flex flex-col gap-0 my-2">
-                <div className="flex gap-3">
-                  <p className="font-semibold font-mono shrink-0">{field}</p>
-                  <p className="shrink-0">:</p>
-                  {!isComplex && (
-                    <div className="font-mono break-all flex-1 min-w-0">
-                      <RenderValue
-                        value={hit[field]}
-                        fieldPath={field}
-                        hit={hit}
-                      />
-                    </div>
-                  )}
-                </div>
-                {isComplex && (
-                  <div className="font-mono break-all">
-                    <RenderValue
-                      value={hit[field]}
-                      fieldPath={field}
-                      hit={hit}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          .filter(isShown)
+          .map(renderField)}
       </div>
       <div>
         {keys.inSchema
           .filter((k) => !["text_match", "objectID"].includes(k))
-          .map((field, index) => {
-            const isComplex =
-              typeof hit[field] === "object" && hit[field] !== null;
-
-            return (
-              <div key={index} className="flex flex-col gap-0 my-2">
-                <div className="flex gap-3">
-                  <p className="font-semibold font-mono shrink-0">{field}</p>
-                  <p className="shrink-0">:</p>
-                  {!isComplex && (
-                    <div className="font-mono break-all flex-1 min-w-0">
-                      <RenderValue
-                        value={hit[field]}
-                        fieldPath={field}
-                        hit={hit}
-                      />
-                    </div>
-                  )}
-                </div>
-                {isComplex && (
-                  <div className="font-mono break-all">
-                    <RenderValue
-                      value={hit[field]}
-                      fieldPath={field}
-                      hit={hit}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          .filter(isShown)
+          .map(renderField)}
       </div>
       <div className="flex gap-3">
         <Button

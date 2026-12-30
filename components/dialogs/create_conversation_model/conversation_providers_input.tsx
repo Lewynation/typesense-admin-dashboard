@@ -13,6 +13,12 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { createHistoryCollection } from "@/actions";
+import { isHistoryCollection } from "@/lib/chat_request";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
 
 const ConversationProviderFields = () => {
   const { control } = useCreateCollectConversationModelFieldForm();
@@ -126,6 +132,7 @@ const VLLMProviderConfig = () => {
   return (
     <>
       <ModelNameField />
+      <ApiKeyField title="Api Key (optional)" />
       <SystemPromptField />
       <HistoryCollectionField />
       <MaxBytesField />
@@ -142,7 +149,22 @@ const VLLMProviderConfig = () => {
 
 const HistoryCollectionField = () => {
   const { control } = useCreateCollectConversationModelFieldForm();
-  const { collections } = useCollections();
+  const { collections, refresh } = useCollections();
+  const params = useParams<{ id: string }>();
+  const [isCreating, setIsCreating] = useState(false);
+
+  const createCollection = async (onCreated: (name: string) => void) => {
+    setIsCreating(true);
+    const result = await createHistoryCollection(params.id);
+    if (result.success) {
+      await refresh();
+      onCreated(result.value);
+      toast.success(`Created the collection ${result.value}`);
+    } else {
+      toast.error("Error creating collection", { description: result.error });
+    }
+    setIsCreating(false);
+  };
 
   return (
     <>
@@ -152,40 +174,55 @@ const HistoryCollectionField = () => {
           name="history_collection"
           control={control}
           render={({ field }) => (
-            <Select
-              value={field.value}
-              onValueChange={(val) => {
-                field.onChange(val);
-              }}
-            >
-              <SelectTrigger className="w-full font-mono">
-                <SelectValue placeholder="Select history collection" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {collections && (
-                    <SelectLabel className="font-mono">Collections</SelectLabel>
-                  )}
-                  {!collections && (
-                    <SelectLabel className="font-mono">
-                      Your other collections will show up here
-                    </SelectLabel>
-                  )}
-                  {collections &&
-                    collections?.map((collection, index) => {
-                      return (
-                        <SelectItem
-                          key={index}
-                          className="font-mono"
-                          value={collection.name}
-                        >
-                          {collection.name}
-                        </SelectItem>
-                      );
-                    })}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            <div className="flex gap-2">
+              <Select
+                value={field.value ?? ""}
+                onValueChange={(val) => {
+                  field.onChange(val);
+                }}
+              >
+                <SelectTrigger className="w-full font-mono">
+                  <SelectValue placeholder="Select history collection" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {collections && (
+                      <SelectLabel className="font-mono">
+                        Collections
+                      </SelectLabel>
+                    )}
+                    {!collections?.some(isHistoryCollection) && (
+                      <SelectLabel className="font-mono">
+                        No collection can store conversations yet
+                      </SelectLabel>
+                    )}
+                    {collections &&
+                      collections
+                        .filter(isHistoryCollection)
+                        .map((collection, index) => {
+                          return (
+                            <SelectItem
+                              key={index}
+                              className="font-mono"
+                              value={collection.name}
+                            >
+                              {collection.name}
+                            </SelectItem>
+                          );
+                        })}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                className="font-mono"
+                disabled={isCreating}
+                onClick={() => createCollection(field.onChange)}
+              >
+                {isCreating ? "Creating…" : "Create one"}
+              </Button>
+            </div>
           )}
         />
       </div>
@@ -269,7 +306,7 @@ const ModelNameField = () => {
   );
 };
 
-const ApiKeyField = () => {
+const ApiKeyField = ({ title = "Api Key" }: { title?: string }) => {
   const { register } = useCreateCollectConversationModelFieldForm();
 
   return (
@@ -277,7 +314,7 @@ const ApiKeyField = () => {
       <LabelledInput
         id="api_key"
         placeHolder="Enter Api Key"
-        title="Api Key"
+        title={title}
         {...register("api_key", {
           setValueAs: (v) => (v === "" ? undefined : v),
         })}

@@ -9,6 +9,7 @@ export const useCollections = () => {
     data: collections,
     error,
     isLoading,
+    mutate,
   } = useSWR<CollectionSchema[] | undefined>(
     `/server/${params.id}/collections`,
     async () => {
@@ -20,5 +21,6 @@ export const useCollections = () => {
     collections,
     error,
     isLoading,
+    refresh: () => mutate(),
   };
 };

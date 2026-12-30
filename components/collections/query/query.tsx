@@ -13,6 +13,7 @@ import {
   Stats,
 } from "react-instantsearch";
 import HitComponent from "./hit_component";
+import { HiddenFieldsBar, useHiddenFields } from "./hidden_fields";
 import {
   NonIndexedDefaultSortBanner,
   SearchResultsOrError,
@@ -36,6 +37,10 @@ const Query = ({ schemaName }: { schemaName: string }) => {
     CollectionDocumentDeletionConfirmationDialog,
     setShowCollectionDocumentDeletionConfirmationDialog,
   } = useShowCollectionDocumentDeletionConfirmationDialog();
+
+  const { hiddenFields, hideField, showField } = useHiddenFields(
+    schemaManipulator?.getVectorFields() ?? [],
+  );
 
   const nonIndexedDefaultSortField =
     schemaManipulator?.getNonIndexedDefaultSortField();
@@ -97,6 +102,7 @@ const Query = ({ schemaName }: { schemaName: string }) => {
           <SearchBox />
           <SearchResultsOrError>
             <Stats />
+            <HiddenFieldsBar hiddenFields={hiddenFields} onShow={showField} />
             <Hits
               hitComponent={(hit) => {
                 const fields = schemaManipulator?.getFields(hit.hit);
@@ -105,6 +111,8 @@ const Query = ({ schemaName }: { schemaName: string }) => {
                   <HitComponent
                     hit={hit.hit}
                     keys={fields}
+                    hiddenFields={hiddenFields}
+                    onHideField={hideField}
                     handleDocumentDelete={
                       setShowCollectionDocumentDeletionConfirmationDialog
                     }

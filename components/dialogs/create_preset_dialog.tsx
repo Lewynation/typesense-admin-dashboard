@@ -28,7 +28,7 @@ import {
 } from "@/zod/create_search_preset";
 import { PresetCreateSchema } from "typesense/lib/Typesense/Presets";
 import { tryParse } from "@/lib/try_parse";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 
 const ShowCreatePresetDialog = ({
   setShowDialog,

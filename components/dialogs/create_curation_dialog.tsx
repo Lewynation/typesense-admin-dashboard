@@ -27,7 +27,7 @@ import {
 import { OverrideCreateSchema } from "typesense/lib/Typesense/Overrides";
 import { BarLoaderFullScreenWidth } from "@/components/ui/bar_loader";
 import { tryParse } from "@/lib/try_parse";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 
 const ShowCreateCurationDialog = ({
   setShowDialog,

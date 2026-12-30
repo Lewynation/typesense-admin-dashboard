@@ -24,7 +24,7 @@ import {
   CreateStemmingFormFields,
   CreateStemmingSchema,
 } from "@/zod/create_stemming";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 
 const ShowCreateStemmingDictionaryDialog = ({
   setShowDialog,

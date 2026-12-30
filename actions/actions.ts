@@ -29,6 +29,10 @@ import { SynonymItemUpsertSchema } from "typesense/lib/Typesense/SynonymSetItem"
 import { EditTypesenseServerFormFields } from "@/zod/create_typesense_server";
 import { LEGACY_CAPABILITIES } from "@/typesense/server_capabilities";
 import { SetKind } from "@/lib/resource_sets";
+import { HistoryMessage } from "@/lib/chat_history";
+import { generateCollectionCreateSchemaFromZodModel } from "@/lib/collection_create_utils";
+import { ragConversationHistoryCollectionFields } from "@/config/template_conllection_fields";
+import { CreateCollectionField } from "@/zod/create_collection";
 
 export const createServer = createServerAction(
   async (data: CreateTypesenseServerFormFields) => {
@@ -725,11 +729,16 @@ export async function getStopWords(serverId: string) {
   return analyticsRule;
 }
 
+const revalidateConversationModels = (serverId: string) => {
+  revalidatePath(`/server/${serverId}/conversation-models`);
+  revalidatePath(`/server/${serverId}/chat`);
+};
+
 export const createConversationalModel = createServerAction(
   async (serverId: string, schema: ConversationModelCreateSchema) => {
     const client = await typesense.getInstance(serverId);
     const analyticsRule = await client?.createConversationalModel(schema);
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidateConversationModels(serverId);
     return analyticsRule;
   },
 );
@@ -740,7 +749,7 @@ export const deleteConversationalModel = createServerAction(
     const analyticsRule = await client?.deleteConversationalModel(
       conversationalModelId,
     );
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidateConversationModels(serverId);
     return analyticsRule;
   },
 );
@@ -756,7 +765,7 @@ export const updateConversationalModel = createServerAction(
       conversationalModelId,
       schema,
     );
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidateConversationModels(serverId);
     return analyticsRule;
   },
 );
@@ -777,6 +786,58 @@ export async function getConversationalModels(serverId: string) {
   const analyticsRule = await client?.getConversationalModels();
   return analyticsRule;
 }
+
+// Chat (v30+)
+
+/** One page of messages, newest first, across every conversation. */
+export const getHistoryMessages = createServerAction(
+  async (serverId: string, historyCollection: string, page: number) => {
+    const client = await requireInstance(serverId);
+    return client.getHistoryMessages(historyCollection, { page });
+  },
+);
+
+/** Every message of one conversation. */
+export const getConversation = createServerAction(
+  async (
+    serverId: string,
+    historyCollection: string,
+    conversationId: string,
+  ) => {
+    const client = await requireInstance(serverId);
+    const all: HistoryMessage[] = [];
+    for (let page = 1; ; page++) {
+      const { messages, hasMore } = await client.getHistoryMessages(
+        historyCollection,
+        { page, conversationId },
+      );
+      all.push(...messages);
+      if (!hasMore) return all;
+    }
+  },
+);
+
+/** Creates a collection that can store conversations, and returns its name. */
+export const createHistoryCollection = createServerAction(
+  async (serverId: string) => {
+    const client = await requireInstance(serverId);
+    const taken = new Set(
+      (await client.getCollections())?.map(({ name }) => name),
+    );
+    let name = "conversation_store";
+    for (let i = 2; taken.has(name); i++) name = `conversation_store_${i}`;
+    await client.createCollection(
+      generateCollectionCreateSchemaFromZodModel({
+        name,
+        fields: ragConversationHistoryCollectionFields as [
+          CreateCollectionField,
+        ],
+      }),
+    );
+    revalidatePath(`/server/${serverId}/collections`);
+    return name;
+  },
+);
 
 export const createNLSearchModel = createServerAction(
   async (serverId: string, schema: NLSearchModelCreateSchema) => {
@@ -807,7 +868,7 @@ export const updateNLSearchModel = createServerAction(
       nlSearchModelId,
       schema,
     );
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidatePath(`/server/${serverId}/nl-search-models`);
     return analyticsRule;
   },
 );

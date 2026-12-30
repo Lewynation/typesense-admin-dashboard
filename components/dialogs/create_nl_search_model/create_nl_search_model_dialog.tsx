@@ -22,6 +22,7 @@ import { createNLSearchModel, updateNLSearchModel } from "@/actions";
 import { toast } from "sonner";
 import { BarLoaderFullScreenWidth } from "../../ui/bar_loader";
 import LabelledInput from "../add_collection_field/labelled_input";
+import { omitUnchangedSecrets } from "@/lib/omit_unchanged_secrets";
 import { flattenReactFormErrors } from "@/lib/flatter_react_form_errors";
 import { CircularSpinner } from "@/components/ui/circular_spinner";
 import { NLSearchModelSchema } from "typesense/lib/Typesense/NLSearchModels";
@@ -67,7 +68,10 @@ const ShowCreateNLSearchModelDialog = ({
         createdModel = await updateNLSearchModel(
           params.id,
           nlSearchModel.id,
-          localToApiNLSearchModelCreate(formData),
+          omitUnchangedSecrets(
+            localToApiNLSearchModelCreate(formData),
+            nlSearchModel,
+          ),
         );
       } else {
         createdModel = await createNLSearchModel(

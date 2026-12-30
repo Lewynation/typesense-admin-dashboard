@@ -50,6 +50,8 @@ import {
   ImportResponse,
 } from "typesense/lib/Typesense/Documents";
 import { StopwordCreateSchema } from "typesense/lib/Typesense/Stopwords";
+import { ChatRequest } from "@/lib/chat_request";
+import { HistoryMessage } from "@/lib/chat_history";
 import { ConversationModelCreateSchema } from "typesense/lib/Typesense/ConversationModel";
 import { NLSearchModelCreateSchema } from "typesense/lib/Typesense/NLSearchModels";
 import { StemmingDictionaryCreateSchema } from "typesense/lib/Typesense/StemmingDictionary";
@@ -76,6 +78,9 @@ import {
 } from "@/zod/enums/document_import_actions";
 
 const CAPABILITIES_TTL_MS = 60 * 1000;
+
+/** The most Typesense returns per page. */
+const HISTORY_PAGE_SIZE = 250;
 
 export class TypesenseClientActions implements ITypesenseActions {
   private client: Client;
@@ -581,6 +586,50 @@ export class TypesenseClientActions implements ITypesenseActions {
 
   async getStopWords() {
     return this.client.stopwords().retrieve();
+  }
+
+  /** The raw response, because the answer may be a stream. */
+  chat({ params, body }: ChatRequest, signal: AbortSignal): Promise<Response> {
+    const { configuration } = this.client;
+    return fetch(
+      `${getTypesenseUrl(configuration)}/multi_search?${new URLSearchParams(params)}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-TYPESENSE-API-KEY": configuration.apiKey,
+        },
+        body: JSON.stringify(body),
+        cache: "no-store",
+        signal,
+      },
+    );
+  }
+
+  /** Newest first, unless a conversation is given. */
+  async getHistoryMessages(
+    collectionName: string,
+    options: { page: number; conversationId?: string },
+  ) {
+    const { hits = [], found } = await this.client
+      .collections<HistoryMessage>(collectionName)
+      .documents()
+      .search(
+        {
+          q: "*",
+          sort_by: `timestamp:${options.conversationId ? "asc" : "desc"}`,
+          per_page: HISTORY_PAGE_SIZE,
+          page: options.page,
+          ...(options.conversationId && {
+            filter_by: `conversation_id:=\`${options.conversationId}\``,
+          }),
+        },
+        {},
+      );
+    return {
+      messages: hits.map(({ document }) => document),
+      hasMore: found > options.page * HISTORY_PAGE_SIZE,
+    };
   }
 
   async createConversationalModel(schema: ConversationModelCreateSchema) {
