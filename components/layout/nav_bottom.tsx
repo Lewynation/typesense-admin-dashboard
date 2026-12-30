@@ -14,7 +14,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 
 export function NavThemeToggle() {
   const { isMobile } = useSidebar();

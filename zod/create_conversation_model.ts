@@ -2,7 +2,7 @@ import z from "zod";
 
 const BaseConversationModel = z.object({
   id: z.string().nonempty(),
-  history_collection: z.string().optional(),
+  history_collection: z.string("Select a history collection").nonempty(),
   system_prompt: z.string().optional(),
   max_bytes: z.number(),
   ttl: z.number().optional(),
@@ -39,6 +39,7 @@ const CloudflareConversationModelSchema = BaseConversationModel.extend({
 const VLLMConversationModelSchema = BaseConversationModel.extend({
   type: z.literal("vllm"),
   model_name: z.string().startsWith("vllm"),
+  api_key: z.string().optional(),
   vllm_url: z.string().nonempty(),
 });
 

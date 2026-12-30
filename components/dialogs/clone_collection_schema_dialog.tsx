@@ -13,8 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
-import { SubmitHandler, useForm } from "react-hook-form";
+import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Checkbox } from "../ui/checkbox";
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import { cloneCollectionSchema } from "@/actions";
 import { toast } from "sonner";
 import { BarLoaderFullScreenWidth } from "../ui/bar_loader";
@@ -33,9 +35,11 @@ const ShowCloneCollectionSchemaDialog = ({
   fromCollectionName: string | undefined;
 }) => {
   const params = useParams() as { id: string };
+  const { isV30Plus } = useServerCapabilities();
 
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -46,13 +50,14 @@ const ShowCloneCollectionSchemaDialog = ({
   const cloneSchemaSubmitted: SubmitHandler<
     CloneCollectionSchemaFormFields
   > = async (formData) => {
-    const { newCollectionName } = formData;
+    const { newCollectionName, copyDocuments } = formData;
     try {
       if (!fromCollectionName) return;
       const res = await cloneCollectionSchema(
         params.id,
         fromCollectionName,
         newCollectionName,
+        copyDocuments,
       );
       if (!res.success) {
         setError("root", {
@@ -103,6 +108,24 @@ const ShowCloneCollectionSchemaDialog = ({
                 className="font-mono"
               />
             </div>
+            {/* v29 accepts this option but silently copies nothing. */}
+            {isV30Plus && (
+              <Controller
+                name="copyDocuments"
+                control={control}
+                render={({ field }) => (
+                  <Label className="font-mono flex items-center gap-3">
+                    <Checkbox
+                      checked={field.value ?? false}
+                      onCheckedChange={(checked) =>
+                        field.onChange(checked === true)
+                      }
+                    />
+                    Copy documents too
+                  </Label>
+                )}
+              />
+            )}
           </div>
 
           <div>

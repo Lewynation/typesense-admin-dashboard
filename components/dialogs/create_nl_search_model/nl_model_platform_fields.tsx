@@ -1,4 +1,6 @@
-import { Controller } from "react-hook-form";
+import { Controller, useWatch } from "react-hook-form";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import { useCreateNLSearchModelFieldForm } from "./create_nl_search_model_dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +18,7 @@ const NLModelPlatformFields = () => {
           return (
             <>
               {field.value === "openai" && <OpenAiPlatformConfig />}
+              {field.value === "azure" && <AzurePlatformConfig />}
               {field.value === "gcp" && <GCPPlatformConfig />}
               {field.value === "google" && <GooglePlatformConfig />}
               {field.value === "cloudflare" && <CloudflarePlatformConfig />}
@@ -33,6 +36,25 @@ const OpenAiPlatformConfig = () => {
     <>
       <ModelNameField />
       <ApiKeyField />
+      <SystemPromptField />
+      <MaxBytesField />
+      <TemperatureField />
+    </>
+  );
+};
+
+const AzurePlatformConfig = () => {
+  const { register } = useCreateNLSearchModelFieldForm();
+  return (
+    <>
+      <ModelNameField />
+      <ApiKeyField />
+      <LabelledInput
+        id="url"
+        placeHolder="https://…openai.azure.com/openai/deployments/…"
+        title="Deployment Url"
+        {...register("url")}
+      />
       <SystemPromptField />
       <MaxBytesField />
       <TemperatureField />
@@ -112,17 +134,35 @@ const GooglePlatformConfig = () => {
   );
 };
 
-const GCPPlatformConfig = () => {
+const ServiceAccountFields = () => {
   const { register } = useCreateNLSearchModelFieldForm();
   return (
     <>
-      <ModelNameField />
       <LabelledInput
-        id="project_id"
-        placeHolder="Enter Project Id"
-        title="Project Id"
-        {...register("project_id")}
+        id="client_email"
+        placeHolder="Enter Client Email"
+        title="Client Email"
+        {...register("service_account.client_email")}
       />
+      <div className="grid gap-3 my-3">
+        <Label htmlFor="private_key" className="font-mono">
+          Private Key
+        </Label>
+        <Textarea
+          id="private_key"
+          placeholder="-----BEGIN PRIVATE KEY-----"
+          className="font-mono"
+          {...register("service_account.private_key")}
+        />
+      </div>
+    </>
+  );
+};
+
+const OAuthFields = () => {
+  const { register } = useCreateNLSearchModelFieldForm();
+  return (
+    <>
       <LabelledInput
         id="access_token"
         placeHolder="Enter Access Token"
@@ -147,6 +187,40 @@ const GCPPlatformConfig = () => {
         title="Client Secret"
         {...register("client_secret")}
       />
+    </>
+  );
+};
+
+const GCPPlatformConfig = () => {
+  const { register, setValue, control } = useCreateNLSearchModelFieldForm();
+  const { isV30Plus } = useServerCapabilities();
+  const serviceAccount = useWatch({ control, name: "service_account" });
+  return (
+    <>
+      <ModelNameField />
+      <LabelledInput
+        id="project_id"
+        placeHolder="Enter Project Id"
+        title="Project Id"
+        {...register("project_id")}
+      />
+      {isV30Plus && (
+        <Label className="font-mono my-3 flex items-center gap-3">
+          <Checkbox
+            checked={!!serviceAccount}
+            onCheckedChange={(checked) =>
+              setValue(
+                "service_account",
+                checked === true
+                  ? { client_email: "", private_key: "" }
+                  : undefined,
+              )
+            }
+          />
+          Sign in with a service account
+        </Label>
+      )}
+      {serviceAccount ? <ServiceAccountFields /> : <OAuthFields />}
       <LabelledInput
         id="region"
         placeHolder="Enter Region"

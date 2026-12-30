@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CircularSpinner } from "../ui/circular_spinner";
 import { useAnalyticsRule } from "@/swr/use_analytics_rule";
+import { AnalyticsRuleSchema } from "typesense/lib/Typesense/AnalyticsRule";
 import { Badge } from "../ui/badge";
 import { Minus } from "lucide-react";
 
@@ -24,9 +25,12 @@ const ShowAnalyticsRuleDetailsDialog = ({
   setShowDialog: Dispatch<SetStateAction<boolean>>;
   analyticsRuleName: string | undefined;
 }) => {
-  const { analyticsRule, error, isLoading } = useAnalyticsRule(
-    analyticsRuleName!
-  );
+  const {
+    analyticsRule: result,
+    error,
+    isLoading,
+  } = useAnalyticsRule(analyticsRuleName);
+  const analyticsRule = result?.format === "legacy" ? result.rule : undefined;
 
   return (
     <Dialog open={showDialog} onOpenChange={(open) => setShowDialog(open)}>
@@ -38,6 +42,7 @@ const ShowAnalyticsRuleDetailsDialog = ({
         </DialogHeader>
         {isLoading && <CircularSpinner />}
         {error && <p className="font-mono">An Error occured</p>}
+        {result?.format === "v30" && <RuleDetails rule={result.rule} />}
         {analyticsRule && (
           <div>
             <div className="font-mono">
@@ -156,6 +161,23 @@ const ShowAnalyticsRuleDetailsDialog = ({
     </Dialog>
   );
 };
+
+const RuleDetails = ({ rule }: { rule: AnalyticsRuleSchema }) => (
+  <div className="font-mono">
+    <SingleKeyDesc label="Name" value={rule.name} />
+    <SingleKeyDesc label="Type" value={rule.type} />
+    <SingleKeyDesc label="Collection" value={rule.collection} />
+    <SingleKeyDesc label="Event type" value={rule.event_type} />
+    <SingleKeyDesc label="Tag" value={rule.rule_tag || "N/A"} />
+    {Object.entries(rule.params ?? {}).map(([key, value]) => (
+      <SingleKeyDesc
+        key={key}
+        label={key}
+        value={Array.isArray(value) ? value.join(", ") : String(value)}
+      />
+    ))}
+  </div>
+);
 
 const SingleKeyDesc = ({ label, value }: { label: string; value: string }) => {
   return (

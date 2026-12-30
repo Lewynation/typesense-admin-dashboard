@@ -6,9 +6,42 @@ import { LRUCache } from "lru-cache";
 import { auth } from "@/auth/server";
 import { headers } from "next/headers";
 
+type ServerConnection = Pick<
+  CreateTypesenseServer,
+  "host" | "port" | "protocol" | "path" | "apiKey"
+>;
+
+/** Snapshots, compactions and schema changes can run for minutes. */
+const LONG_OPERATION_TIMEOUT_SECONDS = 600;
+
+const createClient = (
+  { host, port, protocol, path, apiKey }: ServerConnection,
+  options: { connectionTimeoutSeconds: number; numRetries: number },
+) =>
+  new Typesense.Client({
+    nodes: [
+      { host, port: port!, protocol: protocol!, path: path ?? undefined },
+    ],
+    apiKey,
+    retryIntervalSeconds: 1,
+    ...options,
+  });
+
+const createActions = (server: ServerConnection) =>
+  new TypesenseClientActions(
+    createClient(server, { connectionTimeoutSeconds: 20, numRetries: 3 }),
+    // Never retried: repeating a half-finished write or snapshot is not safe.
+    createClient(server, {
+      connectionTimeoutSeconds: LONG_OPERATION_TIMEOUT_SECONDS,
+      numRetries: 0,
+    }),
+  );
+
 export class TypesenseClient {
-  // instanceClients: Record<string, TypesenseClientActions> = {};
-  private instanceClients: LRUCache<string, TypesenseClientActions>;
+  private instanceClients: LRUCache<
+    string,
+    { actions: TypesenseClientActions; revision: number }
+  >;
 
   constructor() {
     this.instanceClients = new LRUCache({
@@ -25,31 +58,21 @@ export class TypesenseClient {
     if (!session) {
       throw new Error("UNAUTHORIZED");
     }
-    const instance = this.instanceClients.get(serverId);
-    if (instance) return instance;
-    const server = await fetchServerById(serverId);
-    if (!server) {
+    // Looked up on every call, even when a client is cached: this is what
+    // verifies that the server belongs to the signed in user.
+    const response = await fetchServerById(serverId);
+    if (!response?.server) {
       return null;
     }
+    const { server } = response;
+    const revision = new Date(server.updatedAt ?? server.createdAt).getTime();
+    const cached = this.instanceClients.get(serverId);
+    if (cached && cached.revision === revision) return cached.actions;
     try {
-      const client = new Typesense.Client({
-        nodes: [
-          {
-            host: server.server.host,
-            port: server.server.port!,
-            protocol: server.server.protocol!,
-            path: server.server.path,
-          },
-        ],
-        apiKey: server.server.apiKey,
-        connectionTimeoutSeconds: 20,
-        numRetries: 3,
-        retryIntervalSeconds: 1,
-      });
-      const typesenseClientAction = new TypesenseClientActions(client);
-      this.instanceClients.set(serverId, typesenseClientAction);
-      return typesenseClientAction;
-    } catch (error) {
+      const actions = createActions(server);
+      this.instanceClients.set(serverId, { actions, revision });
+      return actions;
+    } catch {
       return null;
     }
   }
@@ -62,22 +85,8 @@ export class TypesenseClient {
     config: CreateTypesenseServer,
   ): Promise<TypesenseClientActions | null> {
     try {
-      const client = new Typesense.Client({
-        nodes: [
-          {
-            host: config.host,
-            port: config.port!,
-            protocol: config.protocol!,
-          },
-        ],
-        apiKey: config.apiKey,
-        connectionTimeoutSeconds: 20,
-        numRetries: 3,
-        retryIntervalSeconds: 1,
-      });
-      const typesenseClientAction = new TypesenseClientActions(client);
-      return typesenseClientAction;
-    } catch (error) {
+      return createActions(config);
+    } catch {
       return null;
     }
   }

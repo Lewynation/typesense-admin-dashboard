@@ -11,9 +11,12 @@ import { useDialog } from "@/components/dialogs/dialog_provider";
 import { OverrideSchema } from "typesense/lib/Typesense/Override";
 import { useParams } from "next/navigation";
 import { useShowResourceDeletionConfirmationDialog } from "@/components/dialogs/resource_deletion_confirmation_dialog";
-import { deleteOverride } from "@/actions";
+import { deleteOverride, deleteResourceSetItem } from "@/actions";
 
-const CurationsRowActions = (override: OverrideSchema) => {
+const CurationsRowActions = ({
+  setName,
+  ...override
+}: OverrideSchema & { setName?: string }) => {
   const params = useParams<{ id: string; name: string }>();
 
   const { showCreateCurationDialog } = useDialog();
@@ -21,7 +24,10 @@ const CurationsRowActions = (override: OverrideSchema) => {
     ResourceDeletionConfirmationDialog,
     setShowResourceDeletionConfirmationDialog,
   } = useShowResourceDeletionConfirmationDialog(
-    () => deleteOverride(params.id, params.name, override.id),
+    () =>
+      setName
+        ? deleteResourceSetItem(params.id, "curation", setName, override.id)
+        : deleteOverride(params.id, params.name, override.id),
     "Override",
   );
 
@@ -35,7 +41,7 @@ const CurationsRowActions = (override: OverrideSchema) => {
               variant="outline"
               className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors md:h-8 md:w-8 hover:text-foreground text-muted-foreground`}
               onClick={() => {
-                showCreateCurationDialog(true, override, true);
+                showCreateCurationDialog(true, override, true, setName);
               }}
             >
               <div>
@@ -54,7 +60,7 @@ const CurationsRowActions = (override: OverrideSchema) => {
               variant="outline"
               className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors md:h-8 md:w-8 hover:text-foreground text-muted-foreground`}
               onClick={() => {
-                showCreateCurationDialog(true, override);
+                showCreateCurationDialog(true, override, false, setName);
               }}
             >
               <div>

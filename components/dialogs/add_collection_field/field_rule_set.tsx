@@ -1,11 +1,12 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import React from "react";
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import { Controller } from "react-hook-form";
 import { useCreateCollectionFieldForm } from "./add_collection_field_dialog";
 
 const FieldBoolRuleSet = () => {
   const { control } = useCreateCollectionFieldForm();
+  const { isV31Plus } = useServerCapabilities();
 
   return (
     <div>
@@ -95,6 +96,20 @@ const FieldBoolRuleSet = () => {
             />
           )}
         />
+        {isV31Plus && (
+          <Controller
+            name="trackMissingValues"
+            control={control}
+            render={({ field }) => (
+              <SingleRuleSet
+                title="Track Missing Values"
+                checked={field.value ?? false}
+                description="Lets searches filter on documents without this field"
+                onCheckedChange={field.onChange}
+              />
+            )}
+          />
+        )}
       </div>
     </div>
   );

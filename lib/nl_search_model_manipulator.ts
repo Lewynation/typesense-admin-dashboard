@@ -9,6 +9,11 @@ export const apiToLocalNLSearchModel = (
 ): LocalNLSearchModel | NLSearchModelSchema => {
   const modelName = nlSearchModelSchema.model_name;
   const provider = modelName.split("/")[0];
+  // Supported by v30+ but missing from the client's types.
+  const { url: azureUrl, service_account } = nlSearchModelSchema as {
+    url?: string;
+    service_account?: { client_email: string; private_key: string };
+  };
 
   if (provider === "openai") {
     return {
@@ -16,6 +21,17 @@ export const apiToLocalNLSearchModel = (
       model_name: nlSearchModelSchema.model_name,
       id: nlSearchModelSchema.id,
       api_key: nlSearchModelSchema.api_key,
+      system_prompt: nlSearchModelSchema.system_prompt,
+      max_bytes: nlSearchModelSchema.max_bytes,
+      temperature: nlSearchModelSchema.temperature,
+    };
+  } else if (provider === "azure") {
+    return {
+      type: "azure",
+      model_name: nlSearchModelSchema.model_name,
+      id: nlSearchModelSchema.id,
+      api_key: nlSearchModelSchema.api_key,
+      url: azureUrl ?? "",
       system_prompt: nlSearchModelSchema.system_prompt,
       max_bytes: nlSearchModelSchema.max_bytes,
       temperature: nlSearchModelSchema.temperature,
@@ -52,6 +68,8 @@ export const apiToLocalNLSearchModel = (
       api_key: nlSearchModelSchema.api_key,
       system_prompt: nlSearchModelSchema.system_prompt,
       max_bytes: nlSearchModelSchema.max_bytes,
+      project_id: nlSearchModelSchema.project_id,
+      service_account,
       client_id: nlSearchModelSchema.client_id,
       client_secret: nlSearchModelSchema.client_secret,
       access_token: nlSearchModelSchema.access_token,
@@ -80,6 +98,18 @@ export const apiToLocalNLSearchModel = (
 export const localToApiNLSearchModelCreate = (
   payload: LocalNLSearchModel,
 ): NLSearchModelCreateSchema => {
-  const { type, ...other } = payload;
-  return other;
+  const { type: _type, ...model } = payload;
+  if ("service_account" in model && model.service_account) {
+    // Pasted keys often contain "\\n" instead of real line breaks.
+    const private_key = model.service_account.private_key.replace(/\\n/g, "\n");
+    return {
+      ...model,
+      service_account: { ...model.service_account, private_key },
+      access_token: undefined,
+      refresh_token: undefined,
+      client_id: undefined,
+      client_secret: undefined,
+    } as NLSearchModelCreateSchema;
+  }
+  return model;
 };

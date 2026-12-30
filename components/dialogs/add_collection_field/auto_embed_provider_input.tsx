@@ -1,3 +1,15 @@
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  BUILT_IN_EMBEDDING_MODELS,
+  BUILT_IN_MODEL_PREFIX,
+} from "@/config/built_in_embedding_models";
 import { Controller } from "react-hook-form";
 import { useCreateCollectionFieldForm } from "./add_collection_field_dialog";
 import LabelledInput from "./labelled_input";
@@ -272,23 +284,55 @@ const BuiltInProviderConfig = () => {
   const { control } = useCreateCollectionFieldForm();
 
   return (
-    <>
-      <Controller
-        name="autoEmbeddingField.provider.model_name"
-        control={control}
-        render={({ field }) => (
-          <LabelledInput
-            id="modelName"
-            placeHolder="Enter Model Name"
-            title="Model Name"
-            value={field.value}
-            onChange={(e) => {
-              field.onChange(e.target.value);
-            }}
-          />
-        )}
-      />
-    </>
+    <Controller
+      name="autoEmbeddingField.provider.model_name"
+      control={control}
+      render={({ field }) => {
+        const isListed = BUILT_IN_EMBEDDING_MODELS.some(
+          ({ name }) => BUILT_IN_MODEL_PREFIX + name === field.value,
+        );
+        return (
+          <div className="grid gap-3 my-3">
+            <Label htmlFor="builtInModel" className="font-mono">
+              Model
+            </Label>
+            <Select value={field.value ?? ""} onValueChange={field.onChange}>
+              <SelectTrigger id="builtInModel" className="w-full font-mono">
+                <SelectValue placeholder="Select a built-in model" />
+              </SelectTrigger>
+              <SelectContent>
+                {/* A collection made elsewhere can use a model not listed. */}
+                {field.value && !isListed && (
+                  <SelectItem className="font-mono" value={field.value}>
+                    {field.value}
+                  </SelectItem>
+                )}
+                {BUILT_IN_EMBEDDING_MODELS.map(
+                  ({ name, dimensions, languages }) => (
+                    <SelectItem
+                      key={name}
+                      className="font-mono"
+                      value={BUILT_IN_MODEL_PREFIX + name}
+                    >
+                      {BUILT_IN_MODEL_PREFIX + name}
+                      <span className="text-muted-foreground">
+                        {" "}
+                        ({dimensions} dimensions, {languages})
+                      </span>
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground font-mono">
+              Runs on your Typesense server, no API key needed. The model is
+              downloaded the first time it is used, so saving the collection can
+              take a few minutes.
+            </p>
+          </div>
+        );
+      }}
+    />
   );
 };
 

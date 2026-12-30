@@ -19,6 +19,10 @@ const nestedCollectionNav = [
     href: "add-doc",
   },
   {
+    title: "Bulk edit",
+    href: "bulk-edit",
+  },
+  {
     title: "Synonyms",
     href: "synonyms",
   },

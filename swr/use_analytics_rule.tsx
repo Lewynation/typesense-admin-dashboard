@@ -1,20 +1,20 @@
 import { getAnalyticsRule } from "@/actions";
+import { AnalyticsRule } from "@/typesense/types";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
-import { AnalyticsRuleSchema } from "typesense/lib/Typesense/AnalyticsRule";
 
-export const useAnalyticsRule = (analyticsRuleName: string) => {
+export const useAnalyticsRule = (analyticsRuleName: string | undefined) => {
   const params = useParams<{ id: string }>();
   const {
     data: analyticsRule,
     error,
     isLoading,
-  } = useSWR<AnalyticsRuleSchema | undefined>(
-    `/server/${params.id}/analytics-rules/${analyticsRuleName}`,
-    async (url: string) => {
-      const details = await getAnalyticsRule(params.id, analyticsRuleName);
-      return details;
-    }
+  } = useSWR<AnalyticsRule | undefined>(
+    // No request until a rule has been picked.
+    analyticsRuleName
+      ? `/server/${params.id}/analytics-rules/${analyticsRuleName}`
+      : null,
+    () => getAnalyticsRule(params.id, analyticsRuleName!),
   );
   return {
     analyticsRule,

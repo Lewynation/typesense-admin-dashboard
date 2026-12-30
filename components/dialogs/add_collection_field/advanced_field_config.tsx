@@ -1,3 +1,4 @@
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import LabelledInput from "./labelled_input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ const AdvancedFieldConfig = ({
   otherCollectionsFieldNames: string[];
 }) => {
   const { setValue, register, watch } = useCreateCollectionFieldForm();
+  const { isV30Plus } = useServerCapabilities();
   const embedFrom = watch("autoEmbeddingField.embedFrom");
 
   return (
@@ -58,7 +60,17 @@ const AdvancedFieldConfig = ({
           setValueAs: (v) => (v === "" ? undefined : v),
         })}
       />
-      {/*  */}
+      {isV30Plus && (
+        <LabelledInput
+          id="truncate_len"
+          placeHolder="Longest text to index, in characters (default 100)"
+          title="Truncate Length"
+          type="number"
+          {...register("truncateLength", {
+            setValueAs: (v) => (v === "" || v == null ? undefined : Number(v)),
+          })}
+        />
+      )}
       <div className="my-3">
         <div className="flex justify-between">
           <Label className="font-mono">

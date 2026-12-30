@@ -13,6 +13,14 @@ const OpenAiNLSearchModelSchema = BaseNLSearchModel.extend({
   temperature: z.number().optional(),
 });
 
+const AzureNLSearchModelSchema = BaseNLSearchModel.extend({
+  type: z.literal("azure"),
+  model_name: z.string().startsWith("azure"),
+  api_key: z.string().nonempty(),
+  url: z.string().nonempty(),
+  temperature: z.number().optional(),
+});
+
 const CloudflareWorkersNLSearchModelSchema = BaseNLSearchModel.extend({
   type: z.literal("cloudflare"),
   model_name: z.string().startsWith("cloudflare"),
@@ -43,27 +51,55 @@ const GCPVertexNLSearchModelSchema = BaseNLSearchModel.extend({
   model_name: z.string().startsWith("gcp"),
   temperature: z.number().optional(),
   project_id: z.string().nonempty(),
-  access_token: z.string().nonempty(),
-  refresh_token: z.string().nonempty(),
-  client_id: z.string().nonempty(),
-  client_secret: z.string().nonempty(),
+  // Either all four OAuth values or a service account. Checked below.
+  access_token: z.string().optional(),
+  refresh_token: z.string().optional(),
+  client_id: z.string().optional(),
+  client_secret: z.string().optional(),
+  service_account: z
+    .object({ client_email: z.string(), private_key: z.string() })
+    .optional(),
   region: z.string().optional(),
   top_p: z.number().optional(),
   top_k: z.number().optional(),
   max_output_tokens: z.number().optional(),
 });
 
-export const LocalNLSearchModelSchema = z.discriminatedUnion("type", [
-  OpenAiNLSearchModelSchema,
-  CloudflareWorkersNLSearchModelSchema,
-  VLLMNLSearchModelSchema,
-  GoogleGeminiNLSearchModelSchema,
-  GCPVertexNLSearchModelSchema,
-]);
+const OAUTH_FIELDS = [
+  "access_token",
+  "refresh_token",
+  "client_id",
+  "client_secret",
+] as const;
+
+export const LocalNLSearchModelSchema = z
+  .discriminatedUnion("type", [
+    AzureNLSearchModelSchema,
+    OpenAiNLSearchModelSchema,
+    CloudflareWorkersNLSearchModelSchema,
+    VLLMNLSearchModelSchema,
+    GoogleGeminiNLSearchModelSchema,
+    GCPVertexNLSearchModelSchema,
+  ])
+  .superRefine((model, ctx) => {
+    if (model.type !== "gcp") return;
+    const required = model.service_account
+      ? (["client_email", "private_key"] as const).map((key) => ({
+          path: ["service_account", key],
+          value: model.service_account?.[key],
+        }))
+      : OAUTH_FIELDS.map((key) => ({ path: [key], value: model[key] }));
+    for (const { path, value } of required) {
+      if (!value) {
+        ctx.addIssue({ code: "custom", path, message: "Required" });
+      }
+    }
+  });
 
 export const NLSearchModelTypeSchema = z.enum([
   "vllm",
   "openai",
+  "azure",
   "cloudflare",
   "google",
   "gcp",

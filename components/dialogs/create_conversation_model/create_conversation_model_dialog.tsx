@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -33,6 +34,7 @@ import {
   LocalConversationModelSchema,
 } from "@/zod/create_conversation_model";
 import LabelledInput from "../add_collection_field/labelled_input";
+import { omitUnchangedSecrets } from "@/lib/omit_unchanged_secrets";
 import { flattenReactFormErrors } from "@/lib/flatter_react_form_errors";
 import { ModelProviderSelection } from "./selections";
 import { localToApiConversationModelCreate } from "@/lib/conversational_model_manipulator";
@@ -44,20 +46,27 @@ const ShowCreateConversationModelDialog = ({
   setShowDialog,
   showDialog,
   conversationModel,
+  isDuplicate,
 }: {
   showDialog: boolean;
   setShowDialog: Dispatch<SetStateAction<boolean>>;
   conversationModel:
-    | ConversationModelSchema
-    | LocalConversationModel
-    | undefined;
+    ConversationModelSchema | LocalConversationModel | undefined;
+  /** Start a new model from the values of `conversationModel`. */
+  isDuplicate: boolean;
 }) => {
   const params = useParams() as { id: string };
-  const isModelEdit = !!conversationModel;
+  const modelToEdit = isDuplicate ? undefined : conversationModel;
+  const isModelEdit = !!modelToEdit;
 
   const methods = useForm<LocalConversationModel>({
     defaultValues: {
       ...conversationModel,
+      // Typesense only returns the key masked, so a copy needs it again.
+      ...(isDuplicate && {
+        id: `${conversationModel?.id}-copy`,
+        api_key: undefined,
+      }),
     },
     resolver: zodResolver(LocalConversationModelSchema),
   });
@@ -74,11 +83,18 @@ const ShowCreateConversationModelDialog = ({
       let createdModel: ServerActionResult<
         ConversationModelCreateSchema | undefined
       >;
-      if (conversationModel) {
+      if (modelToEdit) {
         createdModel = await updateConversationalModel(
           params.id,
-          conversationModel.id,
-          localToApiConversationModelCreate(formData),
+          modelToEdit.id,
+          omitUnchangedSecrets(
+            {
+              ...localToApiConversationModelCreate(formData),
+              // Leaving it out would keep the old prompt.
+              system_prompt: formData.system_prompt ?? "",
+            },
+            modelToEdit,
+          ),
         );
       } else {
         createdModel = await createConversationalModel(
@@ -120,8 +136,21 @@ const ShowCreateConversationModelDialog = ({
           <form onSubmit={methods.handleSubmit(generateAPIKey)}>
             <DialogHeader>
               <DialogTitle className="font-mono">
-                {isModelEdit ? "Edit" : "Create"} Conversation Model
+                {isModelEdit ? "Edit" : isDuplicate ? "Duplicate" : "Create"}{" "}
+                Conversation Model
               </DialogTitle>
+              {isModelEdit && (
+                <DialogDescription className="font-mono">
+                  Changes apply to everything that uses this model, including
+                  your own apps. Duplicate it to experiment safely.
+                </DialogDescription>
+              )}
+              {isDuplicate && (
+                <DialogDescription className="font-mono">
+                  Enter the API key again if the model needs one. Typesense
+                  never returns the full key.
+                </DialogDescription>
+              )}
             </DialogHeader>
             <ModelProviderSelection />
             <LabelledInput
@@ -169,24 +198,35 @@ export const useCreateConversationModelDialog = () => {
     ConversationModelSchema | LocalConversationModel | undefined
   >();
 
-  const CreateConversationModelDialog = () => (
+  const [isDuplicate, setIsDuplicate] = useState(false);
+
+  const [openCount, setOpenCount] = useState(0);
+
+  // An element, not a component: a component created here would be a new one on
+  // every render, which clears the form whenever the page data is refreshed.
+  const createConversationModelDialog = (
     <ShowCreateConversationModelDialog
+      key={openCount}
       showDialog={showDialog}
       setShowDialog={setShowDialog}
       conversationModel={conversationModel}
+      isDuplicate={isDuplicate}
     />
   );
 
   const setShowCreateConversationModelDialog = (
     show: boolean,
     conversationModel?: ConversationModelSchema | LocalConversationModel,
+    isDuplicate = false,
   ) => {
     setShowDialog(show);
     setConversationModel(conversationModel);
+    setIsDuplicate(isDuplicate);
+    setOpenCount((count) => count + 1);
   };
 
   return {
     setShowCreateConversationModelDialog,
-    CreateConversationModelDialog,
+    createConversationModelDialog,
   };
 };

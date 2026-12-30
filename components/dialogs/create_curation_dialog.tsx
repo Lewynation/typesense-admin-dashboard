@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createOverride } from "@/actions";
+import { createOverride, upsertCurationSetItem } from "@/actions";
 import { toast } from "sonner";
 import { OverrideSchema } from "typesense/lib/Typesense/Override";
 import { Editor } from "@monaco-editor/react";
@@ -27,18 +27,21 @@ import {
 import { OverrideCreateSchema } from "typesense/lib/Typesense/Overrides";
 import { BarLoaderFullScreenWidth } from "@/components/ui/bar_loader";
 import { tryParse } from "@/lib/try_parse";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 
 const ShowCreateCurationDialog = ({
   setShowDialog,
   showDialog,
   curation,
   readonly,
+  setName,
 }: {
   showDialog: boolean;
   setShowDialog: Dispatch<SetStateAction<boolean>>;
   curation: OverrideSchema | undefined;
   readonly: boolean;
+  /** v30+: the curation set to save to, instead of the current collection. */
+  setName: string | undefined;
 }) => {
   const { theme } = useTheme();
 
@@ -75,12 +78,10 @@ const ShowCreateCurationDialog = ({
   ) => {
     const { id, override } = formData;
     try {
-      const createdSynonym = await createOverride(
-        params.id,
-        params.name,
-        id,
-        tryParse(override) as OverrideCreateSchema,
-      );
+      const schema = tryParse(override) as OverrideCreateSchema;
+      const createdSynonym = setName
+        ? await upsertCurationSetItem(params.id, setName, id, schema)
+        : await createOverride(params.id, params.name, id, schema);
       if (!createdSynonym.success) {
         setError("root", {
           message: createdSynonym.error,
@@ -180,6 +181,7 @@ export const useCreateCurationDialog = () => {
   const [showDialog, setShowDialog] = useState(false);
   const [curation, setCuration] = useState<OverrideSchema | undefined>();
   const [readonly, setReadonly] = useState<boolean>(false);
+  const [setName, setSetName] = useState<string | undefined>();
 
   const CreateCurationDialog = () => (
     <ShowCreateCurationDialog
@@ -187,6 +189,7 @@ export const useCreateCurationDialog = () => {
       setShowDialog={setShowDialog}
       curation={curation}
       readonly={readonly}
+      setName={setName}
     />
   );
 
@@ -194,8 +197,10 @@ export const useCreateCurationDialog = () => {
     show: boolean,
     curation?: OverrideSchema,
     readonly?: boolean,
+    setName?: string,
   ) => {
     setShowDialog(show);
+    setSetName(setName);
     setCuration(curation);
     setReadonly(readonly ?? false);
   };

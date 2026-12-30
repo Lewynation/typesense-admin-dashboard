@@ -10,17 +10,45 @@ import {
 } from "@/components/ui/table";
 import { NoResourcesFound } from "../shared/no_resources_found";
 import AnalyticsRulesRowActions from "./analytics_rules_row_actions";
-import { AnalyticsRuleSchema } from "typesense/lib/Typesense/AnalyticsRule";
+import AnalyticsStatus from "./analytics_status";
 import { DocumentationLinks } from "@/config/documentaion_links";
+
+interface AnalyticsRuleRow {
+  name: string;
+  type: string;
+  destination?: string;
+  limit?: number;
+  hasEventLog: boolean;
+}
 
 const AnalyticsRulesList = async ({ serverId }: { serverId: string }) => {
   const analyticsRules = await getAnalyticsRules(serverId);
   if (!analyticsRules) {
     notFound();
   }
+  const rows: AnalyticsRuleRow[] =
+    analyticsRules.format === "v30"
+      ? analyticsRules.rules.map(({ name, type, params }) => ({
+          name,
+          type,
+          destination: params?.destination_collection,
+          limit: params?.limit,
+          hasEventLog: type === "log",
+        }))
+      : analyticsRules.rules.map(({ name, type, params }) => ({
+          name,
+          type,
+          destination: params.destination?.collection,
+          limit: params.limit,
+          hasEventLog: false,
+        }));
+
   return (
     <div className="my-4">
-      {analyticsRules.rules && analyticsRules.rules.length > 0 && (
+      {analyticsRules.format === "v30" && (
+        <AnalyticsStatus serverId={serverId} />
+      )}
+      {rows.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
@@ -36,13 +64,13 @@ const AnalyticsRulesList = async ({ serverId }: { serverId: string }) => {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {analyticsRules.rules.map((analyticsRule, index) => (
-              <SingleAnalyticsRuleTile {...analyticsRule} key={index} />
+            {rows.map((row) => (
+              <SingleAnalyticsRuleTile {...row} key={row.name} />
             ))}
           </TableBody>
         </Table>
       )}
-      {analyticsRules.rules.length <= 0 && (
+      {rows.length <= 0 && (
         <>
           <NoResourcesFound
             resource="Analytics Rule"
@@ -54,7 +82,7 @@ const AnalyticsRulesList = async ({ serverId }: { serverId: string }) => {
   );
 };
 
-const SingleAnalyticsRuleTile = (analyticsRule: AnalyticsRuleSchema) => {
+const SingleAnalyticsRuleTile = (analyticsRule: AnalyticsRuleRow) => {
   return (
     <TableRow className="">
       <TableCell className="font-mono">
@@ -64,15 +92,16 @@ const SingleAnalyticsRuleTile = (analyticsRule: AnalyticsRuleSchema) => {
         <div className="font-mono">{analyticsRule.type}</div>
       </TableCell>
       <TableCell>
-        <div className="font-mono">
-          {analyticsRule.params.destination?.collection}
-        </div>
+        <div className="font-mono">{analyticsRule.destination ?? "N/A"}</div>
       </TableCell>
       <TableCell>
-        <div className="font-mono">{analyticsRule.params.limit}</div>
+        <div className="font-mono">{analyticsRule.limit ?? "N/A"}</div>
       </TableCell>
       <TableCell className="text-right">
-        <AnalyticsRulesRowActions {...analyticsRule} />
+        <AnalyticsRulesRowActions
+          name={analyticsRule.name}
+          hasEventLog={analyticsRule.hasEventLog}
+        />
       </TableCell>
     </TableRow>
   );

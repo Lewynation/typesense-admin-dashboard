@@ -7,6 +7,7 @@ const LabelledInput = ({
   title,
   id,
   inputType,
+  name,
   ...props
 }: {
   placeHolder: string;
@@ -22,7 +23,8 @@ const LabelledInput = ({
       <Input
         {...props}
         id={id}
-        name={id}
+        // react-hook-form finds the field through this name, so never replace it.
+        name={name ?? id}
         placeholder={placeHolder}
         className="font-mono"
       />

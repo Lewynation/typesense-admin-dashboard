@@ -9,7 +9,11 @@ import { GetTypesenseServerResponse } from "@/better_auth_plugins/typesense_plug
 import { CreateTypesenseServerFormFields } from "@/zod/create_typesense_server";
 import { SynonymCreateSchema } from "typesense/lib/Typesense/Synonyms";
 import { OverrideCreateSchema } from "typesense/lib/Typesense/Overrides";
-import { AnalyticsRuleCreateSchema } from "typesense/lib/Typesense/AnalyticsRule";
+import {
+  AnalyticsRuleCreateSchema,
+  AnalyticsRuleUpsertSchema,
+} from "typesense/lib/Typesense/AnalyticsRule";
+import { AnalyticsRuleCreateSchemaV1 } from "typesense/lib/Typesense/AnalyticsRuleV1";
 import { PresetCreateSchema } from "typesense/lib/Typesense/Presets";
 import {
   DocumentImportParameters,
@@ -21,6 +25,14 @@ import { NLSearchModelCreateSchema } from "typesense/lib/Typesense/NLSearchModel
 import { StemmingDictionaryCreateSchema } from "typesense/lib/Typesense/StemmingDictionary";
 import { CollectionUpdateSchema } from "typesense/lib/Typesense/Collection";
 import { createServerAction } from "./create_server_action";
+import { SynonymItemUpsertSchema } from "typesense/lib/Typesense/SynonymSetItem";
+import { EditTypesenseServerFormFields } from "@/zod/create_typesense_server";
+import { LEGACY_CAPABILITIES } from "@/typesense/server_capabilities";
+import { SetKind } from "@/lib/resource_sets";
+import { HistoryMessage } from "@/lib/chat_history";
+import { generateCollectionCreateSchemaFromZodModel } from "@/lib/collection_create_utils";
+import { ragConversationHistoryCollectionFields } from "@/config/template_conllection_fields";
+import { CreateCollectionField } from "@/zod/create_collection";
 
 export const createServer = createServerAction(
   async (data: CreateTypesenseServerFormFields) => {
@@ -47,6 +59,34 @@ export const createServer = createServerAction(
     });
     revalidatePath("/");
     return createRes;
+  },
+);
+
+export const updateServer = createServerAction(
+  async (serverId: string, data: EditTypesenseServerFormFields) => {
+    const { server: current } = await fetchServerById(serverId);
+    const updated = {
+      name: data.name,
+      host: data.host,
+      port: data.port ?? undefined,
+      path: data.path ?? "",
+      protocol: data.protocol,
+      // The stored key is never sent to the form. Blank means "keep it".
+      apiKey: data.apiKey || current.apiKey,
+    };
+    const candidate = await typesense.createSingleInstance({
+      ...updated,
+      port: updated.port ?? current.port ?? 8108,
+      userId: "",
+    });
+    await candidate?.getHealth();
+    await auth.api.updateTypesenseServer({
+      headers: await headers(),
+      params: { id: serverId },
+      body: updated,
+    });
+    typesense.deleteInstane(serverId);
+    revalidatePath("/");
   },
 );
 
@@ -79,6 +119,270 @@ export async function fetchServerById(
   });
   return server;
 }
+
+const requireInstance = async (serverId: string) => {
+  const client = await typesense.getInstance(serverId);
+  if (!client) throw new Error("Server not found");
+  return client;
+};
+
+const requireFilter = (filterBy: string) => {
+  // An empty filter must never turn into "every document".
+  if (!filterBy.trim()) throw new Error("A filter is required");
+  return filterBy.trim();
+};
+
+/**
+ * Never throws: a server that can't be reached is reported by the page itself,
+ * and shouldn't take the surrounding layout down with it.
+ */
+export async function getServerCapabilities(serverId: string) {
+  try {
+    const client = await requireInstance(serverId);
+    return await client.getCapabilities();
+  } catch {
+    return LEGACY_CAPABILITIES;
+  }
+}
+
+export async function getSchemaChanges(serverId: string) {
+  const client = await requireInstance(serverId);
+  return client.getSchemaChanges();
+}
+
+export const createSnapshot = createServerAction(
+  async (serverId: string, snapshotPath: string) => {
+    if (!snapshotPath.trim()) throw new Error("A snapshot path is required");
+    const client = await requireInstance(serverId);
+    return assertSucceeded(await client.createSnapshot(snapshotPath.trim()));
+  },
+);
+
+export const compactDatabase = createServerAction(async (serverId: string) => {
+  const client = await requireInstance(serverId);
+  return assertSucceeded(await client.compactDatabase());
+});
+
+export const clearCache = createServerAction(async (serverId: string) => {
+  const client = await requireInstance(serverId);
+  return assertSucceeded(await client.clearCache());
+});
+
+export const setSlowRequestThreshold = createServerAction(
+  async (serverId: string, milliseconds: number) => {
+    if (!Number.isInteger(milliseconds) || milliseconds < -1) {
+      throw new Error("Enter a whole number of milliseconds, or -1");
+    }
+    const client = await requireInstance(serverId);
+    return assertSucceeded(await client.setSlowRequestThreshold(milliseconds));
+  },
+);
+
+/** Typesense can answer 200 with `success: false`. */
+const assertSucceeded = (response: { success?: boolean }) => {
+  if (response?.success === false) {
+    throw new Error("Typesense reported that the operation did not succeed");
+  }
+  return { success: true };
+};
+
+export const countDocuments = createServerAction(
+  async (serverId: string, collectionName: string, filterBy: string) => {
+    const client = await requireInstance(serverId);
+    return client.countDocuments(collectionName, requireFilter(filterBy));
+  },
+);
+
+export const updateDocumentsByFilter = createServerAction(
+  async (
+    serverId: string,
+    collectionName: string,
+    filterBy: string,
+    document: object,
+  ) => {
+    const client = await requireInstance(serverId);
+    const { num_updated } = await client.updateDocumentsByFilter(
+      collectionName,
+      requireFilter(filterBy),
+      document,
+    );
+    revalidatePath(`/server/${serverId}/collections`);
+    return num_updated;
+  },
+);
+
+export const deleteDocumentsByFilter = createServerAction(
+  async (serverId: string, collectionName: string, filterBy: string) => {
+    const client = await requireInstance(serverId);
+    const { num_deleted } = await client.deleteDocumentsByFilter(
+      collectionName,
+      requireFilter(filterBy),
+    );
+    revalidatePath(`/server/${serverId}/collections`);
+    return num_deleted;
+  },
+);
+
+// Synonym and curation sets (v30+)
+
+const revalidateSets = (serverId: string) => {
+  // Sets are shown on their own pages and on every collection they link to.
+  revalidatePath(`/server/${serverId}`, "layout");
+};
+
+export async function getSynonymSets(serverId: string) {
+  const client = await requireInstance(serverId);
+  return client.getSynonymSets();
+}
+
+export async function getSynonymSet(serverId: string, setName: string) {
+  const client = await requireInstance(serverId);
+  return client.getSynonymSet(setName);
+}
+
+export async function getSynonymSetItem(
+  serverId: string,
+  setName: string,
+  itemId: string,
+) {
+  const client = await requireInstance(serverId);
+  return client.getSynonymSetItem(setName, itemId);
+}
+
+export async function getCurationSets(serverId: string) {
+  const client = await requireInstance(serverId);
+  return client.getCurationSets();
+}
+
+export async function getCurationSet(serverId: string, setName: string) {
+  const client = await requireInstance(serverId);
+  return client.getCurationSet(setName);
+}
+
+export const createResourceSet = createServerAction(
+  async (
+    serverId: string,
+    kind: SetKind,
+    setName: string,
+    linkToCollection?: string,
+  ) => {
+    const client = await requireInstance(serverId);
+    const existing =
+      kind === "synonym"
+        ? await client.getSynonymSets()
+        : await client.getCurationSets();
+    // The API upserts, which would empty a set that already has this name.
+    if (existing.some(({ name }) => name === setName)) {
+      throw new Error(`A ${kind} set named "${setName}" already exists`);
+    }
+    if (kind === "synonym") {
+      await client.upsertSynonymSet(setName, { items: [] });
+    } else {
+      await client.upsertCurationSet(setName, { items: [] });
+    }
+    if (linkToCollection) {
+      const property = kind === "synonym" ? "synonym_sets" : "curation_sets";
+      const collection = await client.getCollection(linkToCollection);
+      await client.updateCollection(linkToCollection, {
+        [property]: [...(collection[property] ?? []), setName],
+      });
+    }
+    revalidateSets(serverId);
+  },
+);
+
+export const deleteResourceSet = createServerAction(
+  async (serverId: string, kind: SetKind, setName: string) => {
+    const client = await requireInstance(serverId);
+    const property = kind === "synonym" ? "synonym_sets" : "curation_sets";
+    // Typesense leaves dangling names behind on collections, so unlink first.
+    for (const collection of await client.getCollections()) {
+      const linked = collection[property] ?? [];
+      if (linked.includes(setName)) {
+        await client.updateCollection(collection.name, {
+          [property]: linked.filter((name) => name !== setName),
+        });
+      }
+    }
+    if (kind === "synonym") await client.deleteSynonymSet(setName);
+    else await client.deleteCurationSet(setName);
+    revalidateSets(serverId);
+  },
+);
+
+export const linkResourceSets = createServerAction(
+  async (
+    serverId: string,
+    kind: SetKind,
+    collectionName: string,
+    setNames: string[],
+  ) => {
+    const client = await requireInstance(serverId);
+    await client.updateCollection(
+      collectionName,
+      kind === "synonym"
+        ? { synonym_sets: setNames }
+        : { curation_sets: setNames },
+    );
+    revalidateSets(serverId);
+  },
+);
+
+export const upsertSynonymSetItem = createServerAction(
+  async (
+    serverId: string,
+    setName: string,
+    itemId: string,
+    schema: SynonymItemUpsertSchema,
+  ) => {
+    const client = await requireInstance(serverId);
+    await client.upsertSynonymSetItem(setName, itemId, schema);
+    revalidateSets(serverId);
+  },
+);
+
+export const upsertCurationSetItem = createServerAction(
+  async (
+    serverId: string,
+    setName: string,
+    itemId: string,
+    schema: OverrideCreateSchema,
+  ) => {
+    const client = await requireInstance(serverId);
+    await client.upsertCurationSetItem(setName, itemId, schema);
+    revalidateSets(serverId);
+  },
+);
+
+export const deleteResourceSetItem = createServerAction(
+  async (serverId: string, kind: SetKind, setName: string, itemId: string) => {
+    const client = await requireInstance(serverId);
+    if (kind === "synonym") await client.deleteSynonymSetItem(setName, itemId);
+    else await client.deleteCurationSetItem(setName, itemId);
+    revalidateSets(serverId);
+  },
+);
+
+export const flushAnalytics = createServerAction(async (serverId: string) => {
+  const client = await requireInstance(serverId);
+  await client.flushAnalytics();
+  revalidatePath(`/server/${serverId}/analytics-rules`);
+});
+
+export const getAnalyticsStatus = createServerAction(
+  async (serverId: string) => {
+    const client = await requireInstance(serverId);
+    return client.getAnalyticsStatus();
+  },
+);
+
+export const getAnalyticsEvents = createServerAction(
+  async (serverId: string, ruleName: string, userId: string, limit: number) => {
+    const client = await requireInstance(serverId);
+    const { events } = await client.getAnalyticsEvents(ruleName, userId, limit);
+    return events;
+  },
+);
 
 export async function getCollections(serverId: string) {
   const client = await typesense.getInstance(serverId);
@@ -179,7 +483,9 @@ export const createSynonym = createServerAction(
       collectionName,
       synonymCreateSchema,
     );
-    revalidatePath(`/server/${serverId}/collections${collectionName}/synonyms`);
+    revalidatePath(
+      `/server/${serverId}/collections/${collectionName}/synonyms`,
+    );
     return synonym;
   },
 );
@@ -204,7 +510,9 @@ export const deleteSynonym = createServerAction(
   async (serverId: string, synonymId: string, collectionName: string) => {
     const client = await typesense.getInstance(serverId);
     const synonyms = await client?.deleteSynonym(synonymId, collectionName);
-    revalidatePath(`/server/${serverId}/collections${collectionName}/synonyms`);
+    revalidatePath(
+      `/server/${serverId}/collections/${collectionName}/synonyms`,
+    );
     return synonyms;
   },
 );
@@ -253,7 +561,7 @@ export const createOverride = createServerAction(
       overrideCreateSchema,
     );
     revalidatePath(
-      `/server/${serverId}/collections${collectionName}/curations`,
+      `/server/${serverId}/collections/${collectionName}/curations`,
     );
     return overrides;
   },
@@ -267,7 +575,7 @@ export const deleteOverride = createServerAction(
       overrideName,
     );
     revalidatePath(
-      `/server/${serverId}/collections${collectionName}/curations`,
+      `/server/${serverId}/collections/${collectionName}/curations`,
     );
     return overrides;
   },
@@ -297,16 +605,39 @@ export const deleteAlias = createServerAction(
   },
 );
 
-export const createAnalyticsRule = createServerAction(
+export const saveLegacyAnalyticsRule = createServerAction(
   async (
     serverId: string,
     ruleName: string,
-    schema: AnalyticsRuleCreateSchema,
+    schema: AnalyticsRuleCreateSchemaV1,
   ) => {
-    const client = await typesense.getInstance(serverId);
-    const analyticsRule = await client?.createAnalyticsRule(ruleName, schema);
+    const client = await requireInstance(serverId);
+    const analyticsRule = await client.upsertLegacyAnalyticsRule(
+      ruleName,
+      schema,
+    );
     revalidatePath(`/server/${serverId}/analytics-rules`);
     return analyticsRule;
+  },
+);
+
+export const createAnalyticsRule = createServerAction(
+  async (serverId: string, schema: AnalyticsRuleCreateSchema) => {
+    const client = await requireInstance(serverId);
+    await client.createAnalyticsRule(schema);
+    revalidatePath(`/server/${serverId}/analytics-rules`);
+  },
+);
+
+export const updateAnalyticsRule = createServerAction(
+  async (
+    serverId: string,
+    ruleName: string,
+    schema: AnalyticsRuleUpsertSchema,
+  ) => {
+    const client = await requireInstance(serverId);
+    await client.updateAnalyticsRule(ruleName, schema);
+    revalidatePath(`/server/${serverId}/analytics-rules`);
   },
 );
 
@@ -398,11 +729,16 @@ export async function getStopWords(serverId: string) {
   return analyticsRule;
 }
 
+const revalidateConversationModels = (serverId: string) => {
+  revalidatePath(`/server/${serverId}/conversation-models`);
+  revalidatePath(`/server/${serverId}/chat`);
+};
+
 export const createConversationalModel = createServerAction(
   async (serverId: string, schema: ConversationModelCreateSchema) => {
     const client = await typesense.getInstance(serverId);
     const analyticsRule = await client?.createConversationalModel(schema);
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidateConversationModels(serverId);
     return analyticsRule;
   },
 );
@@ -413,7 +749,7 @@ export const deleteConversationalModel = createServerAction(
     const analyticsRule = await client?.deleteConversationalModel(
       conversationalModelId,
     );
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidateConversationModels(serverId);
     return analyticsRule;
   },
 );
@@ -429,7 +765,7 @@ export const updateConversationalModel = createServerAction(
       conversationalModelId,
       schema,
     );
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidateConversationModels(serverId);
     return analyticsRule;
   },
 );
@@ -450,6 +786,58 @@ export async function getConversationalModels(serverId: string) {
   const analyticsRule = await client?.getConversationalModels();
   return analyticsRule;
 }
+
+// Chat (v30+)
+
+/** One page of messages, newest first, across every conversation. */
+export const getHistoryMessages = createServerAction(
+  async (serverId: string, historyCollection: string, page: number) => {
+    const client = await requireInstance(serverId);
+    return client.getHistoryMessages(historyCollection, { page });
+  },
+);
+
+/** Every message of one conversation. */
+export const getConversation = createServerAction(
+  async (
+    serverId: string,
+    historyCollection: string,
+    conversationId: string,
+  ) => {
+    const client = await requireInstance(serverId);
+    const all: HistoryMessage[] = [];
+    for (let page = 1; ; page++) {
+      const { messages, hasMore } = await client.getHistoryMessages(
+        historyCollection,
+        { page, conversationId },
+      );
+      all.push(...messages);
+      if (!hasMore) return all;
+    }
+  },
+);
+
+/** Creates a collection that can store conversations, and returns its name. */
+export const createHistoryCollection = createServerAction(
+  async (serverId: string) => {
+    const client = await requireInstance(serverId);
+    const taken = new Set(
+      (await client.getCollections())?.map(({ name }) => name),
+    );
+    let name = "conversation_store";
+    for (let i = 2; taken.has(name); i++) name = `conversation_store_${i}`;
+    await client.createCollection(
+      generateCollectionCreateSchemaFromZodModel({
+        name,
+        fields: ragConversationHistoryCollectionFields as [
+          CreateCollectionField,
+        ],
+      }),
+    );
+    revalidatePath(`/server/${serverId}/collections`);
+    return name;
+  },
+);
 
 export const createNLSearchModel = createServerAction(
   async (serverId: string, schema: NLSearchModelCreateSchema) => {
@@ -480,7 +868,7 @@ export const updateNLSearchModel = createServerAction(
       nlSearchModelId,
       schema,
     );
-    revalidatePath(`/server/${serverId}/conversational-models`);
+    revalidatePath(`/server/${serverId}/nl-search-models`);
     return analyticsRule;
   },
 );
@@ -544,9 +932,14 @@ export const cloneCollectionSchema = createServerAction(
     serverId: string,
     existingCollection: string,
     newCollection: string,
+    copyDocuments?: boolean,
   ) => {
-    const client = await typesense.getInstance(serverId);
-    await client?.cloneCollectionSchema(existingCollection, newCollection);
+    const client = await requireInstance(serverId);
+    await client.cloneCollectionSchema(
+      existingCollection,
+      newCollection,
+      copyDocuments,
+    );
     revalidatePath(`/server/${serverId}/collections`);
   },
 );

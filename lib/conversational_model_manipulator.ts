@@ -61,6 +61,7 @@ export const apiToLocalConversationalModel = (
   } else if (provider === "vllm") {
     return {
       type: "vllm",
+      api_key: conversationalModel.api_key,
       model_name: conversationalModel.model_name,
       id: conversationalModel.id,
       history_collection: conversationalModel.history_collection,

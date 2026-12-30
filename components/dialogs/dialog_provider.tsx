@@ -26,7 +26,11 @@ import { useShowApiResponseInEditorModal } from "./show_api_response_in_editor_d
 
 export const DialogContext = createContext<{
   showCreatedApiKeyDialog: (show: boolean, apiKey: string) => void;
-  showCreateSynonymDialog: (show: boolean, synonym?: SynonymSchema) => void;
+  showCreateSynonymDialog: (
+    show: boolean,
+    synonym?: SynonymSchema,
+    setName?: string,
+  ) => void;
   showCreateStopWordsDialog: (
     show: boolean,
     stopWords?: StopwordSchema,
@@ -35,6 +39,7 @@ export const DialogContext = createContext<{
     show: boolean,
     override?: OverrideSchema,
     readonly?: boolean,
+    setName?: string,
   ) => void;
   showCreatePresetDialog: (
     show: boolean,
@@ -43,7 +48,8 @@ export const DialogContext = createContext<{
   ) => void;
   showCreateConversationModelDialog: (
     show: boolean,
-    preset?: ConversationModelSchema | LocalConversationModel,
+    model?: ConversationModelSchema | LocalConversationModel,
+    isDuplicate?: boolean,
     readonly?: boolean,
   ) => void;
   showCreateNLSearchModelDialog: (
@@ -86,7 +92,7 @@ const DialogProvider = ({ children }: { children: ReactNode }) => {
   const { CreateStopWordsDialog, setShowCreateStopWordsDialog } =
     useCreateStopWordsDialog();
   const {
-    CreateConversationModelDialog,
+    createConversationModelDialog,
     setShowCreateConversationModelDialog,
   } = useCreateConversationModelDialog();
   const { CreateNLserachModelDialog, setShowCreateNLSearchModelDialog } =
@@ -121,7 +127,7 @@ const DialogProvider = ({ children }: { children: ReactNode }) => {
       <CreateCurationDialog />
       <CreatePresetDialog />
       <CreateStopWordsDialog />
-      <CreateConversationModelDialog />
+      {createConversationModelDialog}
       <CreateNLserachModelDialog />
       <CreateStemmingDictionaryDialog />
       <CloneCollectionSchemaDialog />

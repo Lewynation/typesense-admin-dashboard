@@ -5,7 +5,8 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "@/components/ui/tooltip";
-import { Eye, Pencil, Trash } from "lucide-react";
+import Link from "next/link";
+import { Eye, MessagesSquare, Pencil, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDialog } from "@/components/dialogs/dialog_provider";
 import { ConversationModelSchema } from "typesense/lib/Typesense/ConversationModel";
@@ -13,12 +14,14 @@ import { LocalConversationModel } from "@/zod/create_conversation_model";
 import { useShowConversationModelDetailsDialog } from "../dialogs/conversation_model_details_dialog";
 import { useShowResourceDeletionConfirmationDialog } from "../dialogs/resource_deletion_confirmation_dialog";
 import { useParams } from "next/navigation";
+import { useServerCapabilities } from "@/contexts/react_context/server_capabilities_context";
 import { deleteConversationalModel } from "@/actions";
 
 const ConversationModelsRowActions = (
   model: ConversationModelSchema | LocalConversationModel,
 ) => {
   const params = useParams<{ id: string }>();
+  const { isV30Plus } = useServerCapabilities();
   const { showCreateConversationModelDialog } = useDialog();
   const {
     ConversationModelDetailsDialog,
@@ -55,6 +58,22 @@ const ConversationModelsRowActions = (
           <TooltipContent side="right">View</TooltipContent>
         </Tooltip>
       </TooltipProvider>
+      {isV30Plus && (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href={`/server/${params.id}/chat?model=${encodeURIComponent(model.id)}`}
+                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors md:h-8 md:w-8 hover:text-foreground text-muted-foreground`}
+              >
+                <MessagesSquare className="h-5 w-5" />
+                <span className="sr-only">Chat</span>
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right">Chat</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>

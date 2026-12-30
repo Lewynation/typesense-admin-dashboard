@@ -1,7 +1,12 @@
+import { BUILT_IN_MODEL_PREFIX } from "@/config/built_in_embedding_models";
 import {
   CreateCollection,
   EmbedModelProviderType,
 } from "@/zod/create_collection";
+import {
+  advancedSettingsFromApi,
+  advancedSettingsToApi,
+} from "./collection_field_settings";
 import {
   CollectionFieldSchema,
   CollectionSchema,
@@ -24,13 +29,14 @@ export const generateCollectionCreateSchemaFromZodModel = (
   const parsedFields: CollectionFieldSchema[] = fields.map((f) => {
     const provider = f.autoEmbeddingField?.provider;
     let modelConfig: unknown | undefined = undefined;
-    if (provider) {
+    if (provider && provider.type !== "_No Embedding_") {
       const { type, ...other } = provider;
       modelConfig = other;
     }
     const embedFrom = f.autoEmbeddingField?.embedFrom;
     const embedFieldPresent = !!embedFrom && !!modelConfig;
     return {
+      ...advancedSettingsToApi(f),
       name: f.name,
       type: f.fieldType,
       facet: embedFieldPresent ? undefined : f.facet,
@@ -96,7 +102,7 @@ export const generateZodModelFromCollectionSchema = (
           providerType = "googlePalm";
         } else if (modelConfig.model_name.startsWith("gcp")) {
           providerType = "GCPVertexAI";
-        } else if (modelConfig.model_name.startsWith("ts")) {
+        } else if (modelConfig.model_name.startsWith(BUILT_IN_MODEL_PREFIX)) {
           providerType = "builtIn";
         } else if (
           modelConfig.url &&
@@ -129,6 +135,7 @@ export const generateZodModelFromCollectionSchema = (
       numberOfDimensions: f.num_dim,
       rangeIndex: f.range_index,
       store: f.store,
+      ...advancedSettingsFromApi(f),
       autoEmbeddingField,
     };
   });

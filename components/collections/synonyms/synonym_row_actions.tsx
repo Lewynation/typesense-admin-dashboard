@@ -12,19 +12,25 @@ import { useDialog } from "@/components/dialogs/dialog_provider";
 import { useShowSynonymDetailsDialog } from "@/components/dialogs/synonym_details_dialog";
 import { useShowResourceDeletionConfirmationDialog } from "@/components/dialogs/resource_deletion_confirmation_dialog";
 import { useParams } from "next/navigation";
-import { deleteSynonym } from "@/actions";
+import { deleteResourceSetItem, deleteSynonym } from "@/actions";
 
-const SynonymRowActions = (synonym: SynonymSchema) => {
+const SynonymRowActions = ({
+  setName,
+  ...synonym
+}: SynonymSchema & { setName?: string }) => {
   const params = useParams<{ id: string; name: string }>();
 
   const { showCreateSynonymDialog } = useDialog();
   const { SynonymDetailsDialog, setShowSynonymDetailsDialog } =
-    useShowSynonymDetailsDialog();
+    useShowSynonymDetailsDialog(setName);
   const {
     ResourceDeletionConfirmationDialog,
     setShowResourceDeletionConfirmationDialog,
   } = useShowResourceDeletionConfirmationDialog(
-    () => deleteSynonym(params.id, synonym.id, params.name),
+    () =>
+      setName
+        ? deleteResourceSetItem(params.id, "synonym", setName, synonym.id)
+        : deleteSynonym(params.id, synonym.id, params.name),
     "Synonym",
   );
 
@@ -58,7 +64,7 @@ const SynonymRowActions = (synonym: SynonymSchema) => {
               variant="outline"
               className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors md:h-8 md:w-8 hover:text-foreground text-muted-foreground`}
               onClick={() => {
-                showCreateSynonymDialog(true, synonym);
+                showCreateSynonymDialog(true, synonym, setName);
               }}
             >
               <div>

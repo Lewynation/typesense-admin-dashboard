@@ -12,6 +12,7 @@ import { NoResourcesFound } from "../../shared/no_resources_found";
 import { SynonymSchema } from "typesense/lib/Typesense/Synonym";
 import SynonymRowActions from "./synonym_row_actions";
 import { DocumentationLinks } from "@/config/documentaion_links";
+
 const SynonymList = async ({
   serverId,
   collectionName,
@@ -23,9 +24,20 @@ const SynonymList = async ({
   if (!synonyms) {
     notFound();
   }
+  return <SynonymTable synonyms={synonyms.synonyms} />;
+};
+
+/** Pass `setName` for synonyms that live in a synonym set (v30+). */
+export const SynonymTable = ({
+  synonyms,
+  setName,
+}: {
+  synonyms: SynonymSchema[];
+  setName?: string;
+}) => {
   return (
     <div className="my-4">
-      {synonyms.synonyms && synonyms.synonyms.length > 0 && (
+      {synonyms.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
@@ -41,17 +53,21 @@ const SynonymList = async ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {synonyms.synonyms.map((collection, index) => (
-              <SingleCollectionTile {...collection} key={index} />
+            {synonyms.map((synonym) => (
+              <SynonymTile {...synonym} setName={setName} key={synonym.id} />
             ))}
           </TableBody>
         </Table>
       )}
-      {synonyms.synonyms.length <= 0 && (
+      {synonyms.length <= 0 && (
         <>
           <NoResourcesFound
             resource="Synonym"
-            documentationLink={DocumentationLinks.synonyms}
+            documentationLink={
+              setName
+                ? DocumentationLinks.synonymSets
+                : DocumentationLinks.synonyms
+            }
           />
         </>
       )}
@@ -59,14 +75,19 @@ const SynonymList = async ({
   );
 };
 
-const SingleCollectionTile = (synonym: SynonymSchema) => {
+const SynonymTile = ({
+  setName,
+  ...synonym
+}: SynonymSchema & { setName?: string }) => {
   return (
     <TableRow className="">
       <TableCell>
         <div className="font-mono font-bold">{synonym.id}</div>
       </TableCell>
       <TableCell>
-        <div className="font-mono">{synonym.root ? "One Way" : "Muti Way"}</div>
+        <div className="font-mono">
+          {synonym.root ? "One Way" : "Multi Way"}
+        </div>
       </TableCell>
       <TableCell>
         <div className="font-mono">
@@ -77,7 +98,7 @@ const SingleCollectionTile = (synonym: SynonymSchema) => {
         <div className="font-mono">{synonym.locale ?? "N/A"}</div>
       </TableCell>
       <TableCell className="text-right">
-        <SynonymRowActions {...synonym} />
+        <SynonymRowActions {...synonym} setName={setName} />
       </TableCell>
     </TableRow>
   );

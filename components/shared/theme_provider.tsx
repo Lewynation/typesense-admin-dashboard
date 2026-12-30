@@ -2,10 +2,12 @@
 
 import dynamic from "next/dynamic";
 // import { ThemeProvider as NextThemesProvider } from "next-themes";
-import { type ThemeProviderProps } from "next-themes";
+// import { type ThemeProviderProps } from "next-themes";
+import { type ThemeProviderProps } from "@teispace/next-themes";
+// import { ThemeProvider, useTheme } from "@teispace/next-themes";
 
 const NextThemesProvider = dynamic(
-  () => import("next-themes").then((e) => e.ThemeProvider),
+  () => import("@teispace/next-themes").then((e) => e.ThemeProvider),
   {
     ssr: false,
   },

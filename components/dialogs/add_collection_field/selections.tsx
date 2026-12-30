@@ -54,7 +54,7 @@ export const FieldTypeSelection = () => {
 };
 
 export const ModelProviderSelection = () => {
-  const { control } = useCreateCollectionFieldForm();
+  const { control, setValue } = useCreateCollectionFieldForm();
   return (
     <div className="grid gap-3">
       <Label className="font-mono">Model Provider</Label>
@@ -69,6 +69,8 @@ export const ModelProviderSelection = () => {
               field.onChange(
                 EmbedModelProviderTypeSchema.catch("openAI").parse(val)
               );
+              // Every provider names its models differently.
+              setValue("autoEmbeddingField.provider.model_name", "");
             }}
           >
             <SelectTrigger className="w-full font-mono">
@@ -79,6 +81,9 @@ export const ModelProviderSelection = () => {
                 <SelectLabel className="font-mono">Embed Providers</SelectLabel>
                 <SelectItem className="font-mono" value="_No Embedding_">
                   Auto Embedding Disabled
+                </SelectItem>
+                <SelectItem className="font-mono" value="builtIn">
+                  Built-in Models
                 </SelectItem>
                 <SelectItem className="font-mono" value="openAI">
                   OpenAI

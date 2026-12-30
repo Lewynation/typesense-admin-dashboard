@@ -17,12 +17,14 @@ const ShowSynonymDetailsDialog = ({
   setShowDialog,
   showDialog,
   synonymId,
+  setName,
 }: {
   showDialog: boolean;
   setShowDialog: Dispatch<SetStateAction<boolean>>;
   synonymId: string | undefined;
+  setName: string | undefined;
 }) => {
-  const { synonym, error, isLoading } = useSynonym(synonymId!);
+  const { synonym, error, isLoading } = useSynonym(synonymId!, setName);
 
   return (
     <Dialog open={showDialog} onOpenChange={(open) => setShowDialog(open)}>
@@ -38,7 +40,7 @@ const ShowSynonymDetailsDialog = ({
               <SingleKeyDesc label="Id" value={synonym.id ?? "N/A"} />
               <SingleKeyDesc
                 label="Synonym Type"
-                value={synonym.root ? "One Way" : "Muti Way"}
+                value={synonym.root ? "One Way" : "Multi Way"}
               />
               <SingleKeyDesc label="Root" value={synonym.root ?? "N/A"} />
               <SingleKeyDesc label="Locale" value={synonym.locale ?? "N/A"} />
@@ -73,7 +75,7 @@ const SingleKeyDesc = ({ label, value }: { label: string; value: string }) => {
   );
 };
 
-export const useShowSynonymDetailsDialog = () => {
+export const useShowSynonymDetailsDialog = (setName?: string) => {
   const [showDialog, setShowDialog] = useState(false);
   const [synonymId, setSynonymId] = useState<string | undefined>();
 
@@ -82,6 +84,7 @@ export const useShowSynonymDetailsDialog = () => {
       showDialog={showDialog}
       setShowDialog={setShowDialog}
       synonymId={synonymId}
+      setName={setName}
     />
   );
 

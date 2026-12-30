@@ -15,7 +15,7 @@ import { CircularSpinner } from "../ui/circular_spinner";
 import { updateCollection } from "@/actions";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useTheme } from "next-themes";
+import { useTheme } from "@teispace/next-themes";
 
 const ShowReadonlyCollectionEditEditorDialog = ({
   setShowDialog,

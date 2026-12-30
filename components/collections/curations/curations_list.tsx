@@ -24,9 +24,20 @@ const CurationsList = async ({
   if (!overrides) {
     notFound();
   }
+  return <CurationTable curations={overrides.overrides} />;
+};
+
+/** Pass `setName` for curations that live in a curation set (v30+). */
+export const CurationTable = ({
+  curations,
+  setName,
+}: {
+  curations: OverrideSchema[];
+  setName?: string;
+}) => {
   return (
     <div className="my-4">
-      {overrides.overrides && overrides.overrides.length > 0 && (
+      {curations.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
@@ -39,17 +50,21 @@ const CurationsList = async ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {overrides.overrides.map((override, index) => (
-              <SingleCollectionTile {...override} key={index} />
+            {curations.map((curation) => (
+              <CurationTile {...curation} setName={setName} key={curation.id} />
             ))}
           </TableBody>
         </Table>
       )}
-      {overrides.overrides.length <= 0 && (
+      {curations.length <= 0 && (
         <>
           <NoResourcesFound
             resource="Curation"
-            documentationLink={DocumentationLinks.curations}
+            documentationLink={
+              setName
+                ? DocumentationLinks.curationSets
+                : DocumentationLinks.curations
+            }
           />
         </>
       )}
@@ -57,7 +72,10 @@ const CurationsList = async ({
   );
 };
 
-const SingleCollectionTile = (overrider: OverrideSchema) => {
+const CurationTile = ({
+  setName,
+  ...overrider
+}: OverrideSchema & { setName?: string }) => {
   return (
     <TableRow className="">
       <TableCell>
@@ -70,7 +88,7 @@ const SingleCollectionTile = (overrider: OverrideSchema) => {
         <div className="font-mono">{overrider.rule.match ?? "N/A"}</div>
       </TableCell>
       <TableCell className="text-right">
-        <CurationsRowActions {...overrider} />
+        <CurationsRowActions {...overrider} setName={setName} />
       </TableCell>
     </TableRow>
   );
