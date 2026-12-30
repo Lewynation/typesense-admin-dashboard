@@ -68,5 +68,9 @@
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",
     "typescript": "~6.0.3"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.2.0": true,
+    "typesense-instantsearch-adapter@3.0.4": true
   }
 }
