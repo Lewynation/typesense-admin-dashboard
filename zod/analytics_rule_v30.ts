@@ -67,9 +67,8 @@ export const toAnalyticsRulePayload = ({
         destination_collection: params.destination_collection,
         limit: params.limit,
         capture_search_requests: params.capture_search_requests,
-        meta_fields: params.meta_fields?.length
-          ? params.meta_fields
-          : undefined,
+        // An empty list, because leaving it out keeps the old ones on edit.
+        meta_fields: params.meta_fields ?? [],
         ...(rule.type === "popular_queries" && {
           expand_query: params.expand_query,
         }),
@@ -83,6 +82,15 @@ export const toAnalyticsRulePayload = ({
         destination_collection: params.destination_collection,
         counter_field: params.counter_field,
         weight: params.weight,
+      },
+    };
+  }
+  if (rule.event_type === "search") {
+    return {
+      ...rule,
+      params: {
+        capture_search_requests: params.capture_search_requests,
+        meta_fields: params.meta_fields ?? [],
       },
     };
   }

@@ -8,6 +8,8 @@ import {
 import { Eye, Pencil, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AnalyticsEventsDialog from "./analytics_events_dialog";
+import SendAnalyticsEventDialog from "./send_analytics_event_dialog";
+import { AnalyticsEventTarget } from "@/lib/analytics_event_targets";
 import { useShowAnalyticsRuleDetailsDialog } from "../dialogs/analytics_rule_details_dialog";
 import { useShowResourceDeletionConfirmationDialog } from "../dialogs/resource_deletion_confirmation_dialog";
 import { useParams } from "next/navigation";
@@ -17,6 +19,7 @@ import Link from "next/link";
 const AnalyticsRulesRowActions = (analyticsRule: {
   name: string;
   hasEventLog: boolean;
+  eventTargets: AnalyticsEventTarget[];
 }) => {
   const params = useParams<{ id: string }>();
 
@@ -34,6 +37,12 @@ const AnalyticsRulesRowActions = (analyticsRule: {
     <div className="flex items-center justify-center gap-2">
       <AnalyticsRuleDetailsDialog />
       <ResourceDeletionConfirmationDialog />
+      {analyticsRule.eventTargets.length > 0 && (
+        <SendAnalyticsEventDialog
+          ruleName={analyticsRule.name}
+          targets={analyticsRule.eventTargets}
+        />
+      )}
       {analyticsRule.hasEventLog && (
         <AnalyticsEventsDialog ruleName={analyticsRule.name} />
       )}

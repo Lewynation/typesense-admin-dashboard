@@ -26,12 +26,15 @@ import { FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { AnalyticsEventsRetrieveSchema } from "typesense/lib/Typesense/AnalyticsEvents";
 
-const EVENT_LIMIT = 100;
+const DEFAULT_LIMIT = 100;
+/** The most Typesense returns. */
+const MAX_LIMIT = 1000;
 
 /** Typesense only serves logged events one user at a time. */
 const AnalyticsEventsDialog = ({ ruleName }: { ruleName: string }) => {
   const params = useParams<{ id: string }>();
   const [userId, setUserId] = useState("");
+  const [limit, setLimit] = useState(String(DEFAULT_LIMIT));
   const [isLoading, setIsLoading] = useState(false);
   const [events, setEvents] =
     useState<AnalyticsEventsRetrieveSchema["events"]>();
@@ -43,7 +46,7 @@ const AnalyticsEventsDialog = ({ ruleName }: { ruleName: string }) => {
       params.id,
       ruleName,
       userId.trim(),
-      EVENT_LIMIT,
+      Number(limit),
     );
     setIsLoading(false);
     if (!result.success) {
@@ -68,7 +71,8 @@ const AnalyticsEventsDialog = ({ ruleName }: { ruleName: string }) => {
         <DialogHeader>
           <DialogTitle className="font-mono">{ruleName} events</DialogTitle>
           <DialogDescription className="font-mono">
-            The latest {EVENT_LIMIT} logged events of one user.
+            The most recent logged events of one user. New events show up after
+            the next analytics flush.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex items-end gap-3">
@@ -83,6 +87,22 @@ const AnalyticsEventsDialog = ({ ruleName }: { ruleName: string }) => {
               onChange={(e) => setUserId(e.target.value)}
             />
           </div>
+          <div className="grid gap-2 w-32">
+            <Label htmlFor="event-limit" className="font-mono">
+              Max Events
+            </Label>
+            <Input
+              id="event-limit"
+              type="number"
+              min={1}
+              max={MAX_LIMIT}
+              step={1}
+              required
+              className="font-mono"
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+            />
+          </div>
           <Button
             type="submit"
             className="font-mono"
@@ -93,7 +113,7 @@ const AnalyticsEventsDialog = ({ ruleName }: { ruleName: string }) => {
         </form>
         {events?.length === 0 && (
           <p className="font-mono text-center text-muted-foreground">
-            No events for this user
+            No saved events for this user
           </p>
         )}
         {!!events?.length && (

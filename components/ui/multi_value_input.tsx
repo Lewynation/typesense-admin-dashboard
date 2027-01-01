@@ -64,6 +64,7 @@ export default function MultiValueInput({
             >
               {value}
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   removeValue(index);

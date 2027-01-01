@@ -4,7 +4,6 @@
 
 ![UI Light mde](assets/images/ui_light.png)
 
-
 ## Supported Typesense versions
 
 The dashboard works with Typesense v29 and v30+, and picks the right API for each connected server. It has also been tested with a v31 release candidate. Features that need a newer server, such as synonym sets and curation sets (v30+), only show up when the server supports them. The Chat page, for talking to your data through a conversation model, also needs v30+.
@@ -22,7 +21,7 @@ The project aims to provide a user friendly interface to manage your typesense s
   services:
     typesense:
       container_name: typesense
-      image: typesense/typesense:29.0
+      image: typesense/typesense:31.0.rc31
       restart: unless-stopped
       ports:
         - "127.0.0.1:8108:8108"
@@ -75,12 +74,6 @@ Where is localhost?
 - If you have both the typesense server and the dashboard running in docker, then you can use the server's service name as the hostname to connect to it. Provided the two containers are in the same network.
 
 Perfect for situations where you don't want to expose your typesense server to the outside world.
-
-## Guides
-
-The dashboard serves step-by-step guides at `/guides`, starting with [how to chat with your data](./guides/chat.md). They are the markdown files in [`guides`](./guides), turned into static pages at build time.
-
-To add one, create `guides/<name>.md` that starts with a `# Title` and an introduction paragraph. It appears at `/guides/<name>`, and `<GuideLink slug="<name>">` links to it from any page. Guides are public: they can be read without signing in.
 
 ## Useful Links
 

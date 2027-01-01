@@ -61,7 +61,7 @@ const FieldBoolRuleSet = () => {
             <SingleRuleSet
               title="Sort"
               checked={field.value}
-              description="You can enable or disable notifications at any time."
+              description="Enables sorting results by this field"
               onCheckedChange={(e) => {
                 field.onChange(e);
               }}
@@ -75,7 +75,7 @@ const FieldBoolRuleSet = () => {
             <SingleRuleSet
               title="Infix"
               checked={field.value}
-              description="You can enable or disable notifications at any time."
+              description="Matches text in the middle of words. Uses much more memory"
               onCheckedChange={(e) => {
                 field.onChange(e);
               }}
@@ -89,7 +89,7 @@ const FieldBoolRuleSet = () => {
             <SingleRuleSet
               title="Stem"
               checked={field.value}
-              description="You can enable or disable notifications at any time."
+              description="Matches other forms of a word, e.g. run and running"
               onCheckedChange={(e) => {
                 field.onChange(e);
               }}

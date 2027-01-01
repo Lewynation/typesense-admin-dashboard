@@ -74,7 +74,10 @@ const AnalyticsRuleV30Form = ({ rule }: { rule?: AnalyticsRuleSchema }) => {
     resolver: zodResolver(AnalyticsRuleV30Schema),
   });
   const type = useWatch({ control, name: "type" });
+  const eventType = useWatch({ control, name: "event_type" });
   const isQueryRule = type === "popular_queries" || type === "nohits_queries";
+  const takesSearches =
+    isQueryRule || (type === "log" && eventType === "search");
   const collectionOptions = (collections ?? []).map(({ name }) => ({
     value: name,
     label: name,
@@ -172,21 +175,23 @@ const AnalyticsRuleV30Form = ({ rule }: { rule?: AnalyticsRuleSchema }) => {
         </>
       )}
       {isQueryRule && (
+        <LabelledInput
+          id="limit"
+          title="Limit"
+          placeHolder="Number of top queries to keep"
+          type="number"
+          {...register("params.limit", optionalNumber)}
+        />
+      )}
+      {takesSearches && (
         <>
-          <LabelledInput
-            id="limit"
-            title="Limit"
-            placeHolder="Number of top queries to keep"
-            type="number"
-            {...register("params.limit", optionalNumber)}
-          />
           <Controller
             name="params.meta_fields"
             control={control}
             render={({ field }) => (
               <MultiValueInput
                 initialValue={field.value}
-                label="Meta Fields (optional)"
+                label="Meta Fields (optional): filter_by, analytics_tag"
                 onValueChange={field.onChange}
               />
             )}
@@ -197,15 +202,15 @@ const AnalyticsRuleV30Form = ({ rule }: { rule?: AnalyticsRuleSchema }) => {
             label="Capture Search Requests"
             description="When off, only events sent through the analytics API are counted."
           />
-          {type === "popular_queries" && (
-            <CheckboxField
-              control={control}
-              name="params.expand_query"
-              label="Expand Query"
-              description="Aggregate the expanded versions of the search queries made."
-            />
-          )}
         </>
+      )}
+      {type === "popular_queries" && (
+        <CheckboxField
+          control={control}
+          name="params.expand_query"
+          label="Expand Query"
+          description="Aggregate the expanded versions of the search queries made."
+        />
       )}
       <div className="my-5">
         {flattenReactFormErrors(errors).map((error) => (

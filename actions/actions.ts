@@ -13,6 +13,7 @@ import {
   AnalyticsRuleCreateSchema,
   AnalyticsRuleUpsertSchema,
 } from "typesense/lib/Typesense/AnalyticsRule";
+import { AnalyticsEventCreateSchema } from "typesense/lib/Typesense/AnalyticsEvent";
 import { AnalyticsRuleCreateSchemaV1 } from "typesense/lib/Typesense/AnalyticsRuleV1";
 import { PresetCreateSchema } from "typesense/lib/Typesense/Presets";
 import {
@@ -373,6 +374,15 @@ export const getAnalyticsStatus = createServerAction(
   async (serverId: string) => {
     const client = await requireInstance(serverId);
     return client.getAnalyticsStatus();
+  },
+);
+
+export const sendAnalyticsEvent = createServerAction(
+  async (serverId: string, event: AnalyticsEventCreateSchema) => {
+    const client = await requireInstance(serverId);
+    await client.sendAnalyticsEvent(event);
+    // Refreshes the count of events waiting to be saved.
+    revalidatePath(`/server/${serverId}/analytics-rules`);
   },
 );
 
