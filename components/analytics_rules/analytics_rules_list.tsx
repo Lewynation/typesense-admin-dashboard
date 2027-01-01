@@ -12,6 +12,11 @@ import { NoResourcesFound } from "../shared/no_resources_found";
 import AnalyticsRulesRowActions from "./analytics_rules_row_actions";
 import AnalyticsStatus from "./analytics_status";
 import { DocumentationLinks } from "@/config/documentaion_links";
+import {
+  AnalyticsEventTarget,
+  getEventTargets,
+  getLegacyEventTargets,
+} from "@/lib/analytics_event_targets";
 
 interface AnalyticsRuleRow {
   name: string;
@@ -19,6 +24,7 @@ interface AnalyticsRuleRow {
   destination?: string;
   limit?: number;
   hasEventLog: boolean;
+  eventTargets: AnalyticsEventTarget[];
 }
 
 const AnalyticsRulesList = async ({ serverId }: { serverId: string }) => {
@@ -28,19 +34,21 @@ const AnalyticsRulesList = async ({ serverId }: { serverId: string }) => {
   }
   const rows: AnalyticsRuleRow[] =
     analyticsRules.format === "v30"
-      ? analyticsRules.rules.map(({ name, type, params }) => ({
-          name,
-          type,
-          destination: params?.destination_collection,
-          limit: params?.limit,
-          hasEventLog: type === "log",
+      ? analyticsRules.rules.map((rule) => ({
+          name: rule.name,
+          type: rule.type,
+          destination: rule.params?.destination_collection,
+          limit: rule.params?.limit,
+          hasEventLog: rule.type === "log",
+          eventTargets: getEventTargets(rule),
         }))
-      : analyticsRules.rules.map(({ name, type, params }) => ({
-          name,
-          type,
-          destination: params.destination?.collection,
-          limit: params.limit,
+      : analyticsRules.rules.map((rule) => ({
+          name: rule.name,
+          type: rule.type,
+          destination: rule.params.destination?.collection,
+          limit: rule.params.limit,
           hasEventLog: false,
+          eventTargets: getLegacyEventTargets(rule),
         }));
 
   return (
@@ -101,6 +109,7 @@ const SingleAnalyticsRuleTile = (analyticsRule: AnalyticsRuleRow) => {
         <AnalyticsRulesRowActions
           name={analyticsRule.name}
           hasEventLog={analyticsRule.hasEventLog}
+          eventTargets={analyticsRule.eventTargets}
         />
       </TableCell>
     </TableRow>

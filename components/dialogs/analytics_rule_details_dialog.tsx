@@ -31,6 +31,9 @@ const ShowAnalyticsRuleDetailsDialog = ({
     isLoading,
   } = useAnalyticsRule(analyticsRuleName);
   const analyticsRule = result?.format === "legacy" ? result.rule : undefined;
+  const legacyMetaFields = (
+    analyticsRule?.params as { meta_fields?: string[] } | undefined
+  )?.meta_fields;
 
   return (
     <Dialog open={showDialog} onOpenChange={(open) => setShowDialog(open)}>
@@ -54,20 +57,27 @@ const ShowAnalyticsRuleDetailsDialog = ({
                   value={analyticsRule.params?.limit?.toString() ?? "N/A"}
                 />
               )}
-              <SingleKeyDesc
-                label="Expand Query"
-                value={
-                  analyticsRule.params?.expand_query === true ? "TRUE" : "FALSE"
-                }
-              />
-              <SingleKeyDesc
-                label="Enable Auto Generation"
-                value={
-                  analyticsRule.params?.enable_auto_aggregation === true
-                    ? "TRUE"
-                    : "FALSE"
-                }
-              />
+              {/* Typesense leaves these out for some rules and versions. */}
+              {analyticsRule.params?.expand_query !== undefined && (
+                <SingleKeyDesc
+                  label="Expand Query"
+                  value={formatValue(analyticsRule.params.expand_query)}
+                />
+              )}
+              {analyticsRule.params?.enable_auto_aggregation !== undefined && (
+                <SingleKeyDesc
+                  label="Enable Auto Aggregation"
+                  value={formatValue(
+                    analyticsRule.params.enable_auto_aggregation,
+                  )}
+                />
+              )}
+              {legacyMetaFields && (
+                <SingleKeyDesc
+                  label="Meta Fields"
+                  value={formatValue(legacyMetaFields)}
+                />
+              )}
             </div>
             <div className="my-2">
               <div className="font-mono font-semibold">Source</div>
@@ -116,6 +126,15 @@ const ShowAnalyticsRuleDetailsDialog = ({
                                   {event.type}
                                 </span>
                               </p>
+                              {"log_to_store" in event && (
+                                <p className="font-semibold font-mono">
+                                  Log To Store:
+                                  <span className="text-base font-normal">
+                                    {" "}
+                                    {formatValue(event.log_to_store)}
+                                  </span>
+                                </p>
+                              )}
                             </div>
                           </div>
                         )
@@ -162,22 +181,45 @@ const ShowAnalyticsRuleDetailsDialog = ({
   );
 };
 
-const RuleDetails = ({ rule }: { rule: AnalyticsRuleSchema }) => (
-  <div className="font-mono">
-    <SingleKeyDesc label="Name" value={rule.name} />
-    <SingleKeyDesc label="Type" value={rule.type} />
-    <SingleKeyDesc label="Collection" value={rule.collection} />
-    <SingleKeyDesc label="Event type" value={rule.event_type} />
-    <SingleKeyDesc label="Tag" value={rule.rule_tag || "N/A"} />
-    {Object.entries(rule.params ?? {}).map(([key, value]) => (
-      <SingleKeyDesc
-        key={key}
-        label={key}
-        value={Array.isArray(value) ? value.join(", ") : String(value)}
-      />
-    ))}
-  </div>
-);
+const PARAM_LABELS: Record<string, string> = {
+  destination_collection: "Destination Collection",
+  limit: "Limit",
+  capture_search_requests: "Capture Search Requests",
+  meta_fields: "Meta Fields",
+  expand_query: "Expand Query",
+  counter_field: "Counter Field",
+  weight: "Weight",
+};
+
+const formatValue = (value: unknown) => {
+  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
+  if (Array.isArray(value)) return value.join(", ") || "None";
+  return String(value);
+};
+
+const RuleDetails = ({ rule }: { rule: AnalyticsRuleSchema }) => {
+  const params = {
+    // Typesense leaves it out when empty, and then drops these event fields.
+    ...(rule.event_type === "search" && { meta_fields: [] }),
+    ...rule.params,
+  };
+  return (
+    <div className="font-mono">
+      <SingleKeyDesc label="Name" value={rule.name} />
+      <SingleKeyDesc label="Type" value={rule.type} />
+      <SingleKeyDesc label="Collection" value={rule.collection} />
+      <SingleKeyDesc label="Event Type" value={rule.event_type} />
+      <SingleKeyDesc label="Tag" value={rule.rule_tag || "N/A"} />
+      {Object.entries(params).map(([key, value]) => (
+        <SingleKeyDesc
+          key={key}
+          label={PARAM_LABELS[key] ?? key}
+          value={formatValue(value)}
+        />
+      ))}
+    </div>
+  );
+};
 
 const SingleKeyDesc = ({ label, value }: { label: string; value: string }) => {
   return (

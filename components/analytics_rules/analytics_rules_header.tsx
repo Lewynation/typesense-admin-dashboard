@@ -22,6 +22,17 @@ const AnalyticsRulesHeader = () => {
           for query suggestions.
           <ResourceReadmore link={DocumentationLinks.analyticsRules} />
         </CardDescription>
+        <CardDescription className="font-mono max-w-lg leading-relaxed">
+          Analytics only works if your Typesense server was started with the{" "}
+          <code className="text-foreground whitespace-nowrap">
+            --enable-search-analytics
+          </code>{" "}
+          and{" "}
+          <code className="text-foreground whitespace-nowrap">
+            --analytics-dir
+          </code>{" "}
+          flags.
+        </CardDescription>
       </CardHeader>
       <CardFooter>
         <Button asChild>

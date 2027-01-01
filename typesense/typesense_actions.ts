@@ -37,6 +37,7 @@ import {
   AnalyticsRuleCreateSchema,
   AnalyticsRuleUpsertSchema,
 } from "typesense/lib/Typesense/AnalyticsRule";
+import { AnalyticsEventCreateSchema } from "typesense/lib/Typesense/AnalyticsEvent";
 import { AnalyticsRuleCreateSchemaV1 } from "typesense/lib/Typesense/AnalyticsRuleV1";
 import { SynonymSetCreateSchema } from "typesense/lib/Typesense/SynonymSets";
 import { SynonymItemUpsertSchema } from "typesense/lib/Typesense/SynonymSetItem";
@@ -72,10 +73,6 @@ class TypesenseRequestError extends Error {
     this.name = "TypesenseRequestError";
   }
 }
-import {
-  CollectionImportAction,
-  CollectionImportDealingWithDirtyData,
-} from "@/zod/enums/document_import_actions";
 
 const CAPABILITIES_TTL_MS = 60 * 1000;
 
@@ -545,6 +542,10 @@ export class TypesenseClientActions implements ITypesenseActions {
 
   flushAnalytics() {
     return this.request<{ ok: boolean }>("POST", "/analytics/flush");
+  }
+
+  sendAnalyticsEvent(event: AnalyticsEventCreateSchema) {
+    return this.client.analytics.events().create(event);
   }
 
   getAnalyticsEvents(ruleName: string, userId: string, limit: number) {
